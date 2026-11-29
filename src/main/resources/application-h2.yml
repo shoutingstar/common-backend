@@ -1,0 +1,17 @@
+# PostgreSQL 설치 전에 백엔드만 바로 띄워 볼 때 쓰는 프로파일 (인메모리 DB)
+# 실행: mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
+spring:
+  datasource:
+    url: jdbc:h2:mem:ldhproject;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173

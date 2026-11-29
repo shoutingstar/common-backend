@@ -1,0 +1,18 @@
+# 로컬 PostgreSQL 설정.
+# 값은 환경변수로 덮어쓸 수 있다. 예) DB_PASSWORD=mypw
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ldhproject}
+    username: ${DB_USERNAME:ldhproject}
+    password: ${DB_PASSWORD:ldhproject}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      # 개발 초기에만 update. 스키마가 안정되면 validate + 마이그레이션 도구로 전환 권장
+      ddl-auto: update
+    show-sql: true
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173

@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: ldh-backend
+
+  profiles:
+    # PostgreSQL 설치 전에는 'h2' 로 바꿔서 실행하면 된다.
+    default: local
+
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+  error:
+    include-message: always
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    org.hibernate.SQL: debug
