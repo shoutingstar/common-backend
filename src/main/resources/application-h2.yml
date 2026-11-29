@@ -1,4 +1,4 @@
-# PostgreSQL 설치 전에 백엔드만 바로 띄워 볼 때 쓰는 프로파일 (인메모리 DB)
+# PostgreSQL 없이 백엔드만 띄워 볼 때 쓰는 프로파일 (인메모리 DB)
 # 실행: mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
 spring:
   datasource:
@@ -7,10 +7,10 @@ spring:
     password:
     driver-class-name: org.h2.Driver
 
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    show-sql: true
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
 
 app:
   cors:

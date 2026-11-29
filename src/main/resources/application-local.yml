@@ -7,11 +7,11 @@ spring:
     password: ${DB_PASSWORD:ldhproject}
     driver-class-name: org.postgresql.Driver
 
-  jpa:
-    hibernate:
-      # 개발 초기에만 update. 스키마가 안정되면 validate + 마이그레이션 도구로 전환 권장
-      ddl-auto: update
-    show-sql: true
+  # 기동 시 db/schema.sql 적용 (CREATE TABLE IF NOT EXISTS 라 여러 번 실행해도 안전)
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
 
 app:
   cors:

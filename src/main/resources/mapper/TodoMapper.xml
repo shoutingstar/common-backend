@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.ldh.backend.todo.TodoMapper">
+
+    <!-- map-underscore-to-camel-case: true 라서 created_at → createdAt 자동 매핑된다.
+         명시적으로 보여 주기 위해 resultMap 을 적어 둔다. -->
+    <resultMap id="todoResultMap" type="Todo">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="done" column="done"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="columns">
+        id, title, done, created_at
+    </sql>
+
+    <select id="findAll" resultMap="todoResultMap">
+        SELECT <include refid="columns"/>
+        FROM todos
+        ORDER BY id DESC
+    </select>
+
+    <select id="findById" resultMap="todoResultMap">
+        SELECT <include refid="columns"/>
+        FROM todos
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO todos (title, done)
+        VALUES (#{title}, #{done})
+    </insert>
+
+    <update id="update">
+        UPDATE todos
+        SET title = #{title},
+            done  = #{done}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM todos
+        WHERE id = #{id}
+    </delete>
+
+</mapper>

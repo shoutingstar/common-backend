@@ -3,14 +3,15 @@ spring:
     name: ldh-backend
 
   profiles:
-    # PostgreSQL 설치 전에는 'h2' 로 바꿔서 실행하면 된다.
+    # PostgreSQL 없이 띄우려면 'h2' 로 바꾼다.
     default: local
 
-  jpa:
-    open-in-view: false
-    properties:
-      hibernate:
-        format_sql: true
+# MyBatis 설정 (SQL 은 resources/mapper/*.xml)
+mybatis:
+  type-aliases-package: com.ldh.backend
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
 
 server:
   port: 8080
@@ -26,4 +27,5 @@ management:
 
 logging:
   level:
-    org.hibernate.SQL: debug
+    # 실행되는 SQL 과 파라미터를 보고 싶을 때
+    com.ldh.backend: debug

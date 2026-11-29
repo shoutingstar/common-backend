@@ -2,46 +2,28 @@ package com.ldh.backend.todo;
 
 import java.time.OffsetDateTime;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-
-/** JPA + PostgreSQL 연결 확인용 샘플 엔티티. 실제 도메인으로 바꿔 쓰면 된다. */
-@Entity
-@Table(name = "todos")
+/** todos 테이블에 대응하는 도메인 객체. MyBatis 가 setter 로 채운다. */
 public class Todo {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(nullable = false, length = 200)
     private String title;
-
-    @Column(nullable = false)
-    private boolean done = false;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
+    private boolean done;
     private OffsetDateTime createdAt;
 
-    protected Todo() {
+    public Todo() {
     }
 
-    public Todo(String title) {
+    public Todo(String title, boolean done) {
         this.title = title;
-    }
-
-    @PrePersist
-    void onCreate() {
-        this.createdAt = OffsetDateTime.now();
+        this.done = done;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getTitle() {
@@ -62,5 +44,9 @@ public class Todo {
 
     public OffsetDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public void setCreatedAt(OffsetDateTime createdAt) {
+        this.createdAt = createdAt;
     }
 }
