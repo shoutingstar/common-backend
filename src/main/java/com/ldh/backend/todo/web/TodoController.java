@@ -1,4 +1,4 @@
-package com.ldh.backend.todo;
+package com.ldh.backend.todo.web;
 
 import java.util.List;
 
@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ldh.backend.todo.dto.TodoRequest;
 import com.ldh.backend.todo.dto.TodoResponse;
+import com.ldh.backend.todo.service.EgovTodoService;
 
 import jakarta.validation.Valid;
 
@@ -22,31 +23,36 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/todos")
 public class TodoController {
 
-    private final TodoService todoService;
+    private final EgovTodoService todoService;
 
-    public TodoController(TodoService todoService) {
+    public TodoController(EgovTodoService todoService) {
         this.todoService = todoService;
     }
 
     @GetMapping
     public List<TodoResponse> list() {
-        return todoService.findAll();
+        return todoService.selectTodoList();
+    }
+
+    @GetMapping("/{id}")
+    public TodoResponse detail(@PathVariable Long id) {
+        return todoService.selectTodo(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TodoResponse create(@Valid @RequestBody TodoRequest request) {
-        return todoService.create(request);
+        return todoService.insertTodo(request);
     }
 
     @PutMapping("/{id}")
     public TodoResponse update(@PathVariable Long id, @Valid @RequestBody TodoRequest request) {
-        return todoService.update(id, request);
+        return todoService.updateTodo(id, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
-        todoService.delete(id);
+        todoService.deleteTodo(id);
     }
 }

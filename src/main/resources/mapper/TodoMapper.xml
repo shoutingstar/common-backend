@@ -2,11 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<mapper namespace="com.ldh.backend.todo.TodoMapper">
+<mapper namespace="com.ldh.backend.todo.service.impl.TodoMapper">
 
     <!-- map-underscore-to-camel-case: true 라서 created_at → createdAt 자동 매핑된다.
          명시적으로 보여 주기 위해 resultMap 을 적어 둔다. -->
-    <resultMap id="todoResultMap" type="Todo">
+    <resultMap id="todoResultMap" type="TodoVO">
         <id property="id" column="id"/>
         <result property="title" column="title"/>
         <result property="done" column="done"/>
@@ -17,13 +17,13 @@
         id, title, done, created_at
     </sql>
 
-    <select id="findAll" resultMap="todoResultMap">
+    <select id="selectList" resultMap="todoResultMap">
         SELECT <include refid="columns"/>
         FROM todos
         ORDER BY id DESC
     </select>
 
-    <select id="findById" resultMap="todoResultMap">
+    <select id="selectById" resultMap="todoResultMap">
         SELECT <include refid="columns"/>
         FROM todos
         WHERE id = #{id}
