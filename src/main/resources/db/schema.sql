@@ -3,7 +3,7 @@
 --   psql -U ldhproject -d ldhproject -f backend/src/main/resources/db/schema.sql
 --
 -- 테이블 정의는 여기에 추가한다.
--- 신규 테이블/컬럼은 명칭과 구조를 승인받은 뒤에 작성한다 (CLAUDE.md 4항).
+-- 테이블명만 승인받은 뒤 작성하고, 모든 컬럼에 COMMENT ON COLUMN 으로 한글명을 단다 (CLAUDE.md 4항).
 
 -- 아직 테이블이 없다. Spring 은 비어 있는 스크립트를 거부하므로 자리만 채워 둔다.
 -- 첫 DDL 을 추가할 때 아래 한 줄은 지운다.
