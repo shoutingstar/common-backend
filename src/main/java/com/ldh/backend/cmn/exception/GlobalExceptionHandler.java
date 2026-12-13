@@ -1,4 +1,4 @@
-package com.ldh.backend.common;
+package com.ldh.backend.cmn.exception;
 
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;

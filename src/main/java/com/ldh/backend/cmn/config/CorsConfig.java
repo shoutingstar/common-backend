@@ -1,4 +1,4 @@
-package com.ldh.backend.config;
+package com.ldh.backend.cmn.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;

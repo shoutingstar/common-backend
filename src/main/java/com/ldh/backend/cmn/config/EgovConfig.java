@@ -1,4 +1,4 @@
-package com.ldh.backend.config;
+package com.ldh.backend.cmn.config;
 
 import org.egovframe.rte.fdl.cmmn.trace.LeaveaTrace;
 import org.egovframe.rte.fdl.cmmn.trace.handler.DefaultTraceHandler;

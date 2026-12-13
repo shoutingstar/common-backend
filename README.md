@@ -8,19 +8,22 @@ Spring Boot 3.5.6 / Java 17 / Maven / MyBatis / PostgreSQL 17.
 ```
 common-backend
 ├─ src/main/java/com/ldh/backend
-│  ├─ api/HealthController.java       연결 확인용 엔드포인트
-│  ├─ common/                         공통 예외·예외 처리
-│  ├─ config/                         CORS, eGov 공통 빈(EgovConfig)
-│  └─ todo/                           업무 샘플 (표준프레임워크 구조)
+│  └─ cmn/                            공통 영역 (CLAUDE.md 2항)
+│     ├─ config/                      CORS, eGov 공통 빈(EgovConfig)
+│     ├─ controller/HealthController  연결 확인용 엔드포인트
+│     ├─ service/ + service/impl/     공통 서비스
+│     ├─ vo/                          공통 VO
+│     └─ exception/                   공통 예외·전역 예외 처리
 ├─ src/main/resources
 │  ├─ application.yml                 공통 설정
 │  ├─ application-local.yml           PostgreSQL 프로파일 (기본)
 │  ├─ application-h2.yml              DB 없이 띄우는 인메모리 프로파일
-│  ├─ mapper/TodoMapper.xml           SQL
 │  ├─ db/schema.sql                   테이블 정의 (기동 시 자동 적용)
 │  └─ messages/message-ldh.properties 프로젝트 메시지
 └─ db/init.sql                        PostgreSQL DB·계정 생성 스크립트
 ```
+
+업무 패키지는 `com.ldh.backend.<업무명>` 으로 추가한다. 구조는 `CLAUDE.md` 8항 참고.
 
 ## 요구 사항
 
@@ -92,27 +95,27 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
   둘이 같이 있으면 `log4j-slf4j2-impl cannot be present with log4j-to-slf4j` 로 기동이 실패한다.
 - `EgovAbstractServiceImpl` 은 `@Resource` 로 `messageSource` 와 `leaveaTrace` 빈을 주입받는다.
   기존 eGov 프로젝트의 `context-common.xml` 에 해당하는 설정을
-  `com.ldh.backend.config.EgovConfig` 에 자바 설정으로 두었다.
+  `com.ldh.backend.cmn.config.EgovConfig` 에 자바 설정으로 두었다.
 - 업무 코드 구조(표준프레임워크 관례)
   ```
-  com.ldh.backend.todo
+  com.ldh.backend.<업무명>
   ├─ service
-  │  ├─ EgovTodoService.java         서비스 인터페이스
-  │  ├─ TodoVO.java                  VO
+  │  ├─ Egov<업무>Service.java         서비스 인터페이스
+  │  ├─ <업무>VO.java                  VO
   │  └─ impl
-  │     ├─ EgovTodoServiceImpl.java  extends EgovAbstractServiceImpl
-  │     └─ TodoMapper.java           @Mapper 인터페이스
-  ├─ dto                             API 요청/응답 record
-  └─ web/TodoController.java         REST 컨트롤러
+  │     ├─ Egov<업무>ServiceImpl.java  extends EgovAbstractServiceImpl
+  │     └─ <업무>Mapper.java           @Mapper 인터페이스
+  ├─ dto                               API 요청/응답 record
+  └─ web/<업무>Controller.java         REST 컨트롤러
   ```
 - `leaveaTrace("...")` 출력은 `logging.level.org.egovframe.rte.fdl.cmmn.trace: debug` 일 때 보인다.
 
 ## MyBatis
 
-- SQL 은 `src/main/resources/mapper/*.xml` 에 모은다.
-- 매퍼 인터페이스는 `@Mapper` 를 붙이면 자동 등록된다 (`com.ldh.backend.todo.service.impl.TodoMapper` 참고).
+- SQL 은 `src/main/resources/mapper/*.xml` 에 모은다 (업무 추가 시 생성).
+- 매퍼 인터페이스는 `@Mapper` 를 붙이면 자동 등록된다. 위치는 `<업무>.service.impl` 패키지.
 - `map-underscore-to-camel-case: true` 라서 `created_at` → `createdAt` 로 자동 매핑된다.
-- `type-aliases-package: com.ldh.backend` 라서 XML 에서 `type="TodoVO"` 처럼 짧게 쓸 수 있다.
+- `type-aliases-package: com.ldh.backend` 라서 XML 에서 `type="XxxVO"` 처럼 클래스명만 쓸 수 있다.
 - 새 기능을 추가할 때: VO → `XxxMapper` 인터페이스 → `mapper/XxxMapper.xml` → 서비스(인터페이스+Impl) → 컨트롤러 순서.
 - 실행되는 SQL 을 보려면 `application.yml` 의 `logging.level.com.ldh.backend: debug` 를 유지한다.
 
@@ -121,17 +124,11 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/api/health` | 앱 상태·시간 (연결 확인용) |
-| GET | `/api/todos` | 목록 |
-| GET | `/api/todos/{id}` | 단건 조회 |
-| POST | `/api/todos` | 생성 `{ "title": "...", "done": false }` |
-| PUT | `/api/todos/{id}` | 수정 |
-| DELETE | `/api/todos/{id}` | 삭제 |
 | GET | `/actuator/health` | Actuator 헬스체크 |
 
-`Todo` 는 MyBatis ↔ PostgreSQL 연결을 확인하기 위한 샘플이다.
-실제 도메인 작업을 시작할 때 `src/main/java/com/ldh/backend/todo` 를 교체하면 된다.
+업무 API 는 아직 없다. 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
 
-CORS 는 `config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
+CORS 는 `cmn/config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
 
 ## IntelliJ 설정
 
