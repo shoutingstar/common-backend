@@ -119,14 +119,39 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 - 새 기능을 추가할 때: VO → `XxxMapper` 인터페이스 → `mapper/XxxMapper.xml` → 서비스(인터페이스+Impl) → 컨트롤러 순서.
 - 실행되는 SQL 을 보려면 `application.yml` 의 `logging.level.com.ldh.backend: debug` 를 유지한다.
 
+## 로그인 인증
+
+- 토큰 방식은 **Access + Refresh JWT** 이고, 둘 다 **httpOnly 쿠키**로 내려간다.
+  자바스크립트가 토큰을 읽지 못해 XSS 로 탈취되지 않는다.
+- Access 30분, Refresh 14일. Refresh 를 쓰면 기존 토큰은 폐기되고 새로 발급된다(회전).
+  폐기된 토큰을 다시 쓰면 401 이다.
+- 비밀번호는 BCrypt 해시로 저장한다. Spring Security 본체는 쓰지 않고
+  `spring-security-crypto` 모듈만 가져다 쓴다.
+- **서명 키는 저장소에 두지 않는다.** 환경변수로 주입한다.
+
+  ```powershell
+  $env:JWT_SECRET = "32바이트 이상의 임의 문자열"
+  ```
+
+  지정하지 않으면 기동할 때마다 임의 키를 만들어 쓰므로, 재기동하면 기존 토큰이 전부 무효가 된다.
+  (경고 로그가 찍힌다.) https 로 서비스할 때는 `AUTH_COOKIE_SECURE=true` 도 함께 준다.
+- 인증이 필요한 경로는 `cmn/interceptor/AuthInterceptor` 가 막는다.
+  쿠키를 우선 보고, 없으면 `Authorization: Bearer` 헤더도 받는다(API 도구 테스트용).
+
 ## API
 
-| 메서드 | 경로 | 설명 |
-| --- | --- | --- |
-| GET | `/api/health` | 앱 상태·시간 (연결 확인용) |
-| GET | `/actuator/health` | Actuator 헬스체크 |
+| 메서드 | 경로 | 인증 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/health` | 불필요 | 앱 상태·시간 (연결 확인용) |
+| POST | `/api/auth/signup` | 불필요 | 회원가입 `{ loginId, userNm, password, email }` |
+| POST | `/api/auth/login` | 불필요 | 로그인. 성공 시 토큰 2종을 httpOnly 쿠키로 내려준다 |
+| POST | `/api/auth/refresh` | Refresh 쿠키 | Access 토큰 재발급 (Refresh 토큰 회전) |
+| POST | `/api/auth/logout` | 불필요 | Refresh 토큰 폐기 + 쿠키 삭제 |
+| GET | `/api/auth/me` | 필요 | 현재 로그인한 사용자 |
+| GET | `/actuator/health` | 불필요 | Actuator 헬스체크 |
 
-업무 API 는 아직 없다. 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
+`/api/**` 는 기본적으로 로그인이 필요하다. 열어 둘 경로는 `cmn/config/WebMvcConfig.java` 에서 정한다.
+업무 API 를 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
 
 CORS 는 `cmn/config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
 

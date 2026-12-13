@@ -1,4 +1,6 @@
-# 개발 지침 (common-backend)
+
+| 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token` |# 개발 지침 (common-backend)
 
 전자정부 표준프레임워크(eGovFrame) 5.0.0 기반 Spring Boot 백엔드 저장소의 개발 지침이다.
 모든 개발 작업은 아래 지침을 반드시 준수한다.
@@ -52,14 +54,25 @@ backend/
 | --- | --- |
 | `cmn/config/EgovConfig.java` | eGovFrame 공통 빈 (`messageSource`, `leaveaTrace`, traceHandler) |
 | `cmn/config/CorsConfig.java` | `/api/**` CORS 설정 |
+| `cmn/config/WebMvcConfig.java` | 인증 인터셉터 등록 (열어 둘 경로 정의) |
 | `cmn/controller/HealthController.java` | `GET /api/health` |
+| `cmn/controller/EgovLoginController.java` | 인증 API (`/api/auth/**`) |
 | `cmn/service/EgovHealthService.java` | 상태 조회 서비스 인터페이스 |
+| `cmn/service/EgovLoginService.java` | 인증 서비스 인터페이스 |
 | `cmn/service/impl/EgovHealthServiceImpl.java` | 상태 조회 비즈니스 로직 |
+| `cmn/service/impl/EgovLoginServiceImpl.java` | 로그인·회원가입·토큰 재발급 로직 |
+| `cmn/mapper/UserMapper.java` | `cmn_user` 접근 |
+| `cmn/mapper/AuthTokenMapper.java` | `cmn_auth_token` 접근 |
+| `cmn/dto/` | 인증 요청·응답 record |
 | `cmn/vo/HealthVO.java` | 상태 응답 VO |
-| `cmn/exception/NotFoundException.java` | 404 로 변환되는 예외 |
-| `cmn/exception/GlobalExceptionHandler.java` | 전역 예외 처리 (`@RestControllerAdvice`) |
+| `cmn/vo/UserVO.java` | 사용자 VO |
+| `cmn/vo/AuthTokenVO.java` | 인증 토큰 VO |
+| `cmn/util/JwtProvider.java` | JWT 발급·검증 |
+| `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
+| `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
+| `cmn/exception/` | `NotFoundException`(404), `UnauthorizedException`(401), `DuplicateException`(409), 전역 예외 처리 |
 
-`cmn/mapper`, `cmn/util`, `cmn/interceptor` 는 아직 없다. 필요해질 때 만든다.
+`cmn/dto` 는 2항 예시에는 없지만 업무 패키지와 같은 기준으로 요청·응답 record 를 담는다.
 
 ### 세부 규칙
 

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.mapper.AuthTokenMapper">
+
+    <resultMap id="authTokenResultMap" type="AuthTokenVO">
+        <id     property="tokenId"    column="token_id"/>
+        <result property="userId"     column="user_id"/>
+        <result property="tokenType"  column="token_type"/>
+        <result property="tokenValue" column="token_value"/>
+        <result property="expireDt"   column="expire_dt"/>
+        <result property="revokeYn"   column="revoke_yn"/>
+        <result property="regDt"      column="reg_dt"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="AuthTokenVO"
+            useGeneratedKeys="true" keyProperty="tokenId" keyColumn="token_id">
+        INSERT INTO cmn_auth_token (user_id, token_type, token_value, expire_dt, revoke_yn)
+        VALUES (#{userId}, #{tokenType}, #{tokenValue}, #{expireDt}, #{revokeYn})
+    </insert>
+
+    <select id="selectActiveByValue" resultMap="authTokenResultMap">
+        SELECT token_id, user_id, token_type, token_value, expire_dt, revoke_yn, reg_dt
+          FROM cmn_auth_token
+         WHERE token_value = #{tokenValue}
+           AND revoke_yn   = 'N'
+           AND expire_dt   > CURRENT_TIMESTAMP
+    </select>
+
+    <update id="revokeByValue">
+        UPDATE cmn_auth_token
+           SET revoke_yn = 'Y'
+         WHERE token_value = #{tokenValue}
+           AND revoke_yn   = 'N'
+    </update>
+
+    <update id="revokeAllByUserId">
+        UPDATE cmn_auth_token
+           SET revoke_yn = 'Y'
+         WHERE user_id  = #{userId}
+           AND revoke_yn = 'N'
+    </update>
+
+</mapper>

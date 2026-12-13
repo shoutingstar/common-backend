@@ -2,6 +2,11 @@ spring:
   application:
     name: ldh-backend
 
+  # schema.sql 을 OS 기본 인코딩(Windows 는 MS949)으로 읽으면 한글 코멘트가 깨진다.
+  sql:
+    init:
+      encoding: UTF-8
+
   profiles:
     # PostgreSQL 없이 띄우려면 'h2' 로 바꾼다.
     default: local
@@ -31,3 +36,16 @@ logging:
     com.ldh.backend: debug
     # 전자정부 표준프레임워크 leaveaTrace 출력
     org.egovframe.rte.fdl.cmmn.trace: debug
+
+# 로그인 인증 설정
+app:
+  jwt:
+    # 서명 키. 반드시 환경변수 JWT_SECRET 으로 주입한다(32바이트 이상).
+    # 비워 두면 기동 시 임의 키를 만들어 쓰므로 재기동하면 기존 토큰이 무효가 된다.
+    secret: ${JWT_SECRET:}
+    access-token-validity: PT30M
+    refresh-token-validity: P14D
+  auth:
+    # https 로 서비스할 때 true 로 바꾼다.
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+    cookie-same-site: Lax
