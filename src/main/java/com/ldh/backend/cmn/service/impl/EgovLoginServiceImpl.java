@@ -17,6 +17,7 @@ import com.ldh.backend.cmn.exception.NotFoundException;
 import com.ldh.backend.cmn.exception.UnauthorizedException;
 import com.ldh.backend.cmn.mapper.AuthTokenMapper;
 import com.ldh.backend.cmn.mapper.UserMapper;
+import com.ldh.backend.cmn.service.EgovAuthorityService;
 import com.ldh.backend.cmn.service.EgovLoginService;
 import com.ldh.backend.cmn.util.JwtProvider;
 import com.ldh.backend.cmn.vo.AuthTokenVO;
@@ -54,6 +55,8 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         user.setUserNm(request.userNm());
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEmail(request.email());
+        // 가입 직후에는 일반사용자 권한을 준다. 관리자 권한은 메뉴관리 화면에서 따로 부여한다.
+        user.setAuthCd(EgovAuthorityService.DEFAULT_AUTH_CD);
         userMapper.insert(user);
         leaveaTrace("user signed up: loginId=" + request.loginId());
         return UserResponse.from(getUserOrThrow(user.getUserId()));

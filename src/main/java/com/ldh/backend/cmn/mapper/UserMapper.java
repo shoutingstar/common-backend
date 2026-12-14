@@ -1,5 +1,6 @@
 package com.ldh.backend.cmn.mapper;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -22,4 +23,10 @@ public interface UserMapper {
     int updateLoginSuccess(@Param("userId") Long userId);
 
     int updateLoginFail(@Param("userId") Long userId);
+
+    /** 사용자 목록 (권한 부여 화면용). */
+    List<UserVO> selectAll();
+
+    /** 사용자에게 권한을 부여한다. */
+    int updateAuthority(@Param("userId") Long userId, @Param("authCd") String authCd);
 }

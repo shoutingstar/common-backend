@@ -9,6 +9,7 @@
         <result property="userNm"       column="user_nm"/>
         <result property="password"     column="password"/>
         <result property="email"        column="email"/>
+        <result property="authCd"       column="auth_cd"/>
         <result property="useYn"        column="use_yn"/>
         <result property="loginFailCnt" column="login_fail_cnt"/>
         <result property="lastLoginDt"  column="last_login_dt"/>
@@ -17,7 +18,7 @@
     </resultMap>
 
     <sql id="userColumns">
-        user_id, login_id, user_nm, password, email,
+        user_id, login_id, user_nm, password, email, auth_cd,
         use_yn, login_fail_cnt, last_login_dt, reg_dt, upd_dt
     </sql>
 
@@ -41,8 +42,8 @@
 
     <insert id="insert" parameterType="UserVO"
             useGeneratedKeys="true" keyProperty="userId" keyColumn="user_id">
-        INSERT INTO cmn_user (login_id, user_nm, password, email)
-        VALUES (#{loginId}, #{userNm}, #{password}, #{email})
+        INSERT INTO cmn_user (login_id, user_nm, password, email, auth_cd)
+        VALUES (#{loginId}, #{userNm}, #{password}, #{email}, #{authCd})
     </insert>
 
     <update id="updateLoginSuccess">
@@ -57,6 +58,19 @@
         UPDATE cmn_user
            SET login_fail_cnt = login_fail_cnt + 1,
                upd_dt         = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+    </update>
+
+    <select id="selectAll" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/>
+          FROM cmn_user
+         ORDER BY user_id
+    </select>
+
+    <update id="updateAuthority">
+        UPDATE cmn_user
+           SET auth_cd = #{authCd},
+               upd_dt  = CURRENT_TIMESTAMP
          WHERE user_id = #{userId}
     </update>
 

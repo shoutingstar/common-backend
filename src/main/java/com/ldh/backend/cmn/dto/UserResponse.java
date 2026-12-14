@@ -10,6 +10,7 @@ public record UserResponse(
         String loginId,
         String userNm,
         String email,
+        String authCd,
         OffsetDateTime lastLoginDt) {
 
     public static UserResponse from(UserVO user) {
@@ -18,6 +19,7 @@ public record UserResponse(
                 user.getLoginId(),
                 user.getUserNm(),
                 user.getEmail(),
+                user.getAuthCd(),
                 user.getLastLoginDt());
     }
 }

@@ -1,6 +1,6 @@
-
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token` |# 개발 지침 (common-backend)
+| 주요 테이블 | cmn_user, cmn_auth_token, cmn_authority, cmn_program, cmn_menu, cmn_menu_authority |
+# 개발 지침 (common-backend)
 
 전자정부 표준프레임워크(eGovFrame) 5.0.0 기반 Spring Boot 백엔드 저장소의 개발 지침이다.
 모든 개발 작업은 아래 지침을 반드시 준수한다.
@@ -17,6 +17,8 @@
 | DB | PostgreSQL 17 (`local` 프로파일) / H2 (`h2` 프로파일, 테스트용) |
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` |
+| 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority` |
 
 ## 1. 기본 개발 원칙
 
@@ -54,25 +56,41 @@ backend/
 | --- | --- |
 | `cmn/config/EgovConfig.java` | eGovFrame 공통 빈 (`messageSource`, `leaveaTrace`, traceHandler) |
 | `cmn/config/CorsConfig.java` | `/api/**` CORS 설정 |
-| `cmn/config/WebMvcConfig.java` | 인증 인터셉터 등록 (열어 둘 경로 정의) |
+| `cmn/config/WebMvcConfig.java` | 인터셉터 등록 (열어 둘 경로, 관리자 전용 경로 정의) |
 | `cmn/controller/HealthController.java` | `GET /api/health` |
 | `cmn/controller/EgovLoginController.java` | 인증 API (`/api/auth/**`) |
+| `cmn/controller/EgovMenuController.java` | 메뉴 API (`/api/menus/**`) |
+| `cmn/controller/EgovProgramController.java` | 프로그램 API (`/api/programs/**`) |
+| `cmn/controller/EgovAuthorityController.java` | 권한 API (`/api/authorities/**`) |
+| `cmn/controller/EgovUserController.java` | 사용자 권한 부여 API (`/api/users/**`) |
 | `cmn/service/EgovHealthService.java` | 상태 조회 서비스 인터페이스 |
 | `cmn/service/EgovLoginService.java` | 인증 서비스 인터페이스 |
-| `cmn/service/impl/EgovHealthServiceImpl.java` | 상태 조회 비즈니스 로직 |
-| `cmn/service/impl/EgovLoginServiceImpl.java` | 로그인·회원가입·토큰 재발급 로직 |
+| `cmn/service/EgovMenuService.java` | 메뉴 서비스 인터페이스 |
+| `cmn/service/EgovProgramService.java` | 프로그램 서비스 인터페이스 |
+| `cmn/service/EgovAuthorityService.java` | 권한 서비스 인터페이스 (`ADMIN_AUTH_CD` 등 권한 코드 상수) |
+| `cmn/service/impl/` | 위 인터페이스 구현체. 모두 `EgovAbstractServiceImpl` 상속 |
 | `cmn/mapper/UserMapper.java` | `cmn_user` 접근 |
 | `cmn/mapper/AuthTokenMapper.java` | `cmn_auth_token` 접근 |
-| `cmn/dto/` | 인증 요청·응답 record |
-| `cmn/vo/HealthVO.java` | 상태 응답 VO |
-| `cmn/vo/UserVO.java` | 사용자 VO |
-| `cmn/vo/AuthTokenVO.java` | 인증 토큰 VO |
+| `cmn/mapper/MenuMapper.java` | `cmn_menu` 접근 |
+| `cmn/mapper/ProgramMapper.java` | `cmn_program` 접근 |
+| `cmn/mapper/AuthorityMapper.java` | `cmn_authority`, `cmn_menu_authority` 접근 |
+| `cmn/dto/` | 요청·응답 record |
+| `cmn/vo/` | 테이블별 VO (`UserVO`, `AuthTokenVO`, `MenuVO`, `ProgramVO`, `AuthorityVO`, `HealthVO`) |
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
-| `cmn/exception/` | `NotFoundException`(404), `UnauthorizedException`(401), `DuplicateException`(409), 전역 예외 처리 |
+| `cmn/interceptor/AdminInterceptor.java` | 관리자 전용 API 권한 확인 |
+| `cmn/exception/` | `NotFoundException`(404), `UnauthorizedException`(401), `ForbiddenException`(403), `DuplicateException`(409), 전역 예외 처리 |
 
 `cmn/dto` 는 2항 예시에는 없지만 업무 패키지와 같은 기준으로 요청·응답 record 를 담는다.
+
+### 권한 처리
+
+- 사용자 한 명에게 권한 하나(`cmn_user.auth_cd`)를 준다.
+- 화면(메뉴) 접근 가능 여부는 `cmn_menu_authority` 가 정한다. 코드에 메뉴를 하드코딩하지 않는다.
+- 관리자 전용 API 는 `WebMvcConfig` 의 `adminInterceptor` 경로 목록에 추가해서 막는다.
+  컨트롤러마다 권한 검사 코드를 넣지 않는다.
+- 권한은 토큰이 아니라 요청마다 DB 에서 읽는다. 권한을 내리면 즉시 막히게 하기 위해서다.
 
 ### 세부 규칙
 
@@ -158,6 +176,10 @@ COMMENT ON COLUMN user_info.reg_dt  IS '등록일시';
 
 > 이 저장소에서 DDL 은 `src/main/resources/db/schema.sql` 과 `db/init.sql` 에 있다.
 > 스키마 변경은 위 절차를 거친 뒤 해당 파일에 반영한다.
+>
+> `schema.sql` 은 "있어야 할 최종 상태"를 담는다 (`CREATE TABLE IF NOT EXISTS`).
+> 이미 만들어진 테이블의 구조를 바꾸는 작업(ALTER)은 `db/migration/<날짜>-<이름>.sql` 에 따로 두고,
+> 그 파일을 `schema.sql` 보다 먼저 실행한다. 마이그레이션 파일은 혼자 돌아가도 되게 쓴다.
 
 ## 5. 소스코드 작성 및 수정 원칙
 

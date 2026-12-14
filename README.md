@@ -138,20 +138,63 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 - 인증이 필요한 경로는 `cmn/interceptor/AuthInterceptor` 가 막는다.
   쿠키를 우선 보고, 없으면 `Authorization: Bearer` 헤더도 받는다(API 도구 테스트용).
 
+## 메뉴와 권한
+
+메뉴 구조와 접근 권한을 코드가 아니라 데이터로 정한다.
+
+| 테이블 | 역할 |
+| --- | --- |
+| `cmn_program` | 화면 목록. 프론트 라우터 경로(`/system/menu` 등)를 담는다 |
+| `cmn_menu` | 메뉴 계층. 상위 메뉴를 가리키고 `cmn_program` 을 참조한다 |
+| `cmn_authority` | 권한 (`ADMIN`, `USER`) |
+| `cmn_menu_authority` | 권한별로 보이는 메뉴 |
+| `cmn_user.auth_cd` | 사용자에게 부여한 권한 |
+
+- 사용자 한 명에게 권한 하나를 준다. 회원가입하면 `USER` 가 자동으로 붙는다.
+- 사이드바는 `GET /api/menus/my` 가 내려주는 트리를 그대로 그린다.
+  서버가 권한에 맞춰 걸러 주므로 화면에서 다시 거르지 않는다.
+- 메뉴에 프로그램을 연결하지 않으면 클릭되지 않는 묶음(폴더) 메뉴가 된다.
+- 관리자 전용 API 는 `cmn/interceptor/AdminInterceptor` 가 막는다.
+  권한은 토큰이 아니라 요청마다 DB 에서 읽으므로, 권한을 내리면 바로 막힌다.
+
+### 첫 관리자 만들기
+
+관리자가 한 명도 없으면 메뉴관리 화면에 들어갈 수 없다. 최초 한 번만 DB 로 지정한다.
+
+```sql
+UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
+```
+
+이후 권한 부여는 메뉴관리 화면의 `사용자 권한` 탭에서 한다.
+
 ## API
 
-| 메서드 | 경로 | 인증 | 설명 |
+| 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/health` | 불필요 | 앱 상태·시간 (연결 확인용) |
-| POST | `/api/auth/signup` | 불필요 | 회원가입 `{ loginId, userNm, password, email }` |
-| POST | `/api/auth/login` | 불필요 | 로그인. 성공 시 토큰 2종을 httpOnly 쿠키로 내려준다 |
+| GET | `/api/health` | 없음 | 앱 상태·시간 (연결 확인용) |
+| POST | `/api/auth/signup` | 없음 | 회원가입. 기본 권한 `USER` 가 부여된다 |
+| POST | `/api/auth/login` | 없음 | 로그인. 토큰 2종을 httpOnly 쿠키로 내려준다 |
 | POST | `/api/auth/refresh` | Refresh 쿠키 | Access 토큰 재발급 (Refresh 토큰 회전) |
-| POST | `/api/auth/logout` | 불필요 | Refresh 토큰 폐기 + 쿠키 삭제 |
-| GET | `/api/auth/me` | 필요 | 현재 로그인한 사용자 |
-| GET | `/actuator/health` | 불필요 | Actuator 헬스체크 |
+| POST | `/api/auth/logout` | 없음 | Refresh 토큰 폐기 + 쿠키 삭제 |
+| GET | `/api/auth/me` | 로그인 | 현재 로그인한 사용자 |
+| GET | `/api/menus/my` | 로그인 | 내 권한으로 볼 수 있는 메뉴 트리 (사이드바용) |
+| GET | `/api/menus` | 관리자 | 전체 메뉴 트리 (미사용 메뉴 포함) |
+| POST | `/api/menus` | 관리자 | 메뉴 등록 |
+| PUT | `/api/menus/{menuId}` | 관리자 | 메뉴 수정 |
+| DELETE | `/api/menus/{menuId}` | 관리자 | 메뉴 삭제 (하위 메뉴가 있으면 409) |
+| GET | `/api/programs` | 관리자 | 프로그램 목록 |
+| POST | `/api/programs` | 관리자 | 프로그램 등록 |
+| PUT | `/api/programs/{programId}` | 관리자 | 프로그램 수정 |
+| DELETE | `/api/programs/{programId}` | 관리자 | 프로그램 삭제 (쓰는 메뉴가 있으면 409) |
+| GET | `/api/authorities` | 관리자 | 권한 목록 |
+| GET | `/api/authorities/{authCd}/menus` | 관리자 | 권한에 매핑된 메뉴 일련번호 |
+| PUT | `/api/authorities/{authCd}/menus` | 관리자 | 권한-메뉴 매핑 통째 교체 |
+| GET | `/api/users` | 관리자 | 사용자 목록 |
+| PUT | `/api/users/{userId}/authority` | 관리자 | 사용자에게 권한 부여 |
+| GET | `/actuator/health` | 없음 | Actuator 헬스체크 |
 
-`/api/**` 는 기본적으로 로그인이 필요하다. 열어 둘 경로는 `cmn/config/WebMvcConfig.java` 에서 정한다.
-업무 API 를 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
+`/api/**` 는 기본적으로 로그인이 필요하고, 관리자 전용 경로까지 `cmn/config/WebMvcConfig.java`
+한 곳에서 정한다. 업무 API 를 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
 
 CORS 는 `cmn/config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
 

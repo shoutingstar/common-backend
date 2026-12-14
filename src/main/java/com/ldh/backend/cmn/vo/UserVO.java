@@ -18,6 +18,8 @@ public class UserVO implements Serializable {
     private String password;
     /** 이메일 */
     private String email;
+    /** 권한 코드 */
+    private String authCd;
     /** 사용여부 (Y/N) */
     private String useYn;
     /** 로그인 실패 횟수 */
@@ -67,6 +69,14 @@ public class UserVO implements Serializable {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getAuthCd() {
+        return authCd;
+    }
+
+    public void setAuthCd(String authCd) {
+        this.authCd = authCd;
     }
 
     public String getUseYn() {

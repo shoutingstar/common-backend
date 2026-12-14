@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.mapper.MenuMapper">
+
+    <resultMap id="menuResultMap" type="MenuVO">
+        <id     property="menuId"      column="menu_id"/>
+        <result property="upperMenuId" column="upper_menu_id"/>
+        <result property="programId"   column="program_id"/>
+        <result property="menuNm"      column="menu_nm"/>
+        <result property="menuOrdr"    column="menu_ordr"/>
+        <result property="menuDc"      column="menu_dc"/>
+        <result property="useYn"       column="use_yn"/>
+        <result property="regDt"       column="reg_dt"/>
+        <result property="updDt"       column="upd_dt"/>
+        <result property="programNm"   column="program_nm"/>
+        <result property="programUrl"  column="program_url"/>
+    </resultMap>
+
+    <sql id="menuColumns">
+        m.menu_id, m.upper_menu_id, m.program_id, m.menu_nm, m.menu_ordr,
+        m.menu_dc, m.use_yn, m.reg_dt, m.upd_dt,
+        p.program_nm, p.program_url
+    </sql>
+
+    <!-- 관리 화면용. 미사용 메뉴까지 모두 내려보낸다. -->
+    <select id="selectAll" resultMap="menuResultMap">
+        SELECT <include refid="menuColumns"/>
+          FROM cmn_menu m
+          LEFT JOIN cmn_program p ON p.program_id = m.program_id
+         ORDER BY m.menu_ordr, m.menu_id
+    </select>
+
+    <!-- 사이드바용. 권한에 매핑되고 사용 중인 메뉴만 내려보낸다. -->
+    <select id="selectByAuthCd" resultMap="menuResultMap">
+        SELECT <include refid="menuColumns"/>
+          FROM cmn_menu m
+          JOIN cmn_menu_authority ma ON ma.menu_id = m.menu_id
+          LEFT JOIN cmn_program p ON p.program_id = m.program_id
+         WHERE ma.auth_cd = #{authCd}
+           AND m.use_yn = 'Y'
+         ORDER BY m.menu_ordr, m.menu_id
+    </select>
+
+    <select id="selectById" resultMap="menuResultMap">
+        SELECT <include refid="menuColumns"/>
+          FROM cmn_menu m
+          LEFT JOIN cmn_program p ON p.program_id = m.program_id
+         WHERE m.menu_id = #{menuId}
+    </select>
+
+    <select id="countChildren" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_menu
+         WHERE upper_menu_id = #{menuId}
+    </select>
+
+    <insert id="insert" parameterType="MenuVO"
+            useGeneratedKeys="true" keyProperty="menuId" keyColumn="menu_id">
+        INSERT INTO cmn_menu (upper_menu_id, program_id, menu_nm, menu_ordr, menu_dc, use_yn)
+        VALUES (#{upperMenuId}, #{programId}, #{menuNm}, #{menuOrdr}, #{menuDc}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="MenuVO">
+        UPDATE cmn_menu
+           SET upper_menu_id = #{upperMenuId},
+               program_id    = #{programId},
+               menu_nm       = #{menuNm},
+               menu_ordr     = #{menuOrdr},
+               menu_dc       = #{menuDc},
+               use_yn        = #{useYn},
+               upd_dt        = CURRENT_TIMESTAMP
+         WHERE menu_id = #{menuId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_menu
+         WHERE menu_id = #{menuId}
+    </delete>
+
+</mapper>
