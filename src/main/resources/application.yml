@@ -80,6 +80,11 @@ app:
   upload:
     # 프로필 사진을 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
     root: ${UPLOAD_ROOT:./upload}
+  holiday:
+    # 공공데이터포털 "특일 정보"(한국천문연구원). 법정공휴일을 해마다 받아 오는 데 쓴다.
+    base-url: ${HOLIDAY_BASE_URL:https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo}
+    # 서비스키는 소스에 두지 않는다. 비워 두면 동기화 버튼이 닫히고 수기 등록만 된다.
+    service-key: ${HOLIDAY_SERVICE_KEY:}
   auth:
     # https 로 서비스할 때 true 로 바꾼다.
     cookie-secure: ${AUTH_COOKIE_SECURE:false}

@@ -72,7 +72,8 @@ class EgovMenuServiceTest {
                 .filter(m -> "시스템관리".equals(m.menuNm()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(system.children()).extracting(MenuResponse::menuNm).containsExactly("메뉴관리");
+        assertThat(system.children()).extracting(MenuResponse::menuNm)
+                .containsExactly("메뉴관리", "공휴일관리");
         assertThat(system.children().get(0).programUrl()).isEqualTo("/system/menu");
     }
 
@@ -145,8 +146,10 @@ class EgovMenuServiceTest {
         UserResponse user = signup("menutester", "메뉴테스터");
         assertThat(user.authCd()).isEqualTo("USER");
 
-        // 권한이 비어 있으면 아무 메뉴도 안 보인다.
-        assertThat(menuService.selectMyMenuTree(user.userId())).isEmpty();
+        // 기본 매핑으로는 일정관리만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
+        assertThat(menuService.selectMyMenuTree(user.userId()))
+                .extracting(MenuResponse::menuNm)
+                .containsExactly("일정관리");
 
         MenuResponse menu = menuService.insertMenu(
                 new MenuRequest(null, null, "일반업무", 1, null, "Y"));

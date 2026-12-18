@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.schedule.dao.ScheduleDAO">
+
+    <resultMap id="scheduleResultMap" type="ScheduleVO">
+        <id     property="schdlId"    column="schdl_id"/>
+        <result property="schdlSeCd"  column="schdl_se_cd"/>
+        <result property="userId"     column="user_id"/>
+        <result property="schdlNm"    column="schdl_nm"/>
+        <result property="schdlCn"    column="schdl_cn"/>
+        <result property="schdlPlace" column="schdl_place"/>
+        <result property="bgnDe"      column="bgn_de"/>
+        <result property="endDe"      column="end_de"/>
+        <result property="bgnTm"      column="bgn_tm"/>
+        <result property="endTm"      column="end_tm"/>
+        <result property="aldayYn"    column="alday_yn"/>
+        <result property="useYn"      column="use_yn"/>
+        <result property="regDt"      column="reg_dt"/>
+        <result property="updDt"      column="upd_dt"/>
+        <result property="userNm"     column="user_nm"/>
+    </resultMap>
+
+    <sql id="scheduleColumns">
+        s.schdl_id, s.schdl_se_cd, s.user_id, s.schdl_nm, s.schdl_cn, s.schdl_place,
+        s.bgn_de, s.end_de, s.bgn_tm, s.end_tm, s.alday_yn, s.use_yn, s.reg_dt, s.upd_dt,
+        u.user_nm
+    </sql>
+
+    <!--
+      기간에 "걸쳐 있는" 일정을 찾는다. 시작일이 기간 안에 있는 것만 찾으면
+      지난달에 시작해 이달까지 이어지는 일정이 달력에서 사라진다.
+      남의 개인일정은 여기서부터 빼 둔다. 화면에서 거르지 않는다.
+    -->
+    <select id="selectByPeriod" resultMap="scheduleResultMap">
+        SELECT <include refid="scheduleColumns"/>
+          FROM cmn_schedule s
+          JOIN cmn_user u ON u.user_id = s.user_id
+         WHERE s.use_yn = 'Y'
+           AND s.bgn_de &lt;= #{to}
+           AND s.end_de &gt;= #{from}
+           AND (s.schdl_se_cd = '02' OR s.user_id = #{userId})
+         ORDER BY s.bgn_de, s.bgn_tm NULLS FIRST, s.schdl_id
+    </select>
+
+    <select id="selectById" resultMap="scheduleResultMap">
+        SELECT <include refid="scheduleColumns"/>
+          FROM cmn_schedule s
+          JOIN cmn_user u ON u.user_id = s.user_id
+         WHERE s.schdl_id = #{schdlId}
+    </select>
+
+    <insert id="insert" parameterType="ScheduleVO"
+            useGeneratedKeys="true" keyProperty="schdlId" keyColumn="schdl_id">
+        INSERT INTO cmn_schedule (schdl_se_cd, user_id, schdl_nm, schdl_cn, schdl_place,
+                                  bgn_de, end_de, bgn_tm, end_tm, alday_yn, use_yn)
+        VALUES (#{schdlSeCd}, #{userId}, #{schdlNm}, #{schdlCn}, #{schdlPlace},
+                #{bgnDe}, #{endDe}, #{bgnTm}, #{endTm}, #{aldayYn}, #{useYn})
+    </insert>
+
+    <!-- 등록자(user_id)는 고치지 않는다. 일정의 주인이 바뀌면 권한 판정이 흔들린다. -->
+    <update id="update" parameterType="ScheduleVO">
+        UPDATE cmn_schedule
+           SET schdl_se_cd = #{schdlSeCd},
+               schdl_nm    = #{schdlNm},
+               schdl_cn    = #{schdlCn},
+               schdl_place = #{schdlPlace},
+               bgn_de      = #{bgnDe},
+               end_de      = #{endDe},
+               bgn_tm      = #{bgnTm},
+               end_tm      = #{endTm},
+               alday_yn    = #{aldayYn},
+               use_yn      = #{useYn},
+               upd_dt      = CURRENT_TIMESTAMP
+         WHERE schdl_id = #{schdlId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_schedule
+         WHERE schdl_id = #{schdlId}
+    </delete>
+
+</mapper>

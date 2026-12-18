@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.holiday.dao.HolidayDAO">
+
+    <resultMap id="holidayResultMap" type="HolidayVO">
+        <id     property="hldyId"    column="hldy_id"/>
+        <result property="hldyDe"    column="hldy_de"/>
+        <result property="hldyNm"    column="hldy_nm"/>
+        <result property="hldySeCd"  column="hldy_se_cd"/>
+        <result property="hldyDc"    column="hldy_dc"/>
+        <result property="srcSeCd"   column="src_se_cd"/>
+        <result property="useYn"     column="use_yn"/>
+        <result property="regUserId" column="reg_user_id"/>
+        <result property="regDt"     column="reg_dt"/>
+        <result property="updDt"     column="upd_dt"/>
+    </resultMap>
+
+    <sql id="holidayColumns">
+        hldy_id, hldy_de, hldy_nm, hldy_se_cd, hldy_dc,
+        src_se_cd, use_yn, reg_user_id, reg_dt, upd_dt
+    </sql>
+
+    <!-- 달력용. 쉬는 날로 쓸 휴일만 내려보낸다. -->
+    <select id="selectByPeriod" resultMap="holidayResultMap">
+        SELECT <include refid="holidayColumns"/>
+          FROM cmn_holiday
+         WHERE use_yn = 'Y'
+           AND hldy_de BETWEEN #{from} AND #{to}
+         ORDER BY hldy_de, hldy_id
+    </select>
+
+    <!-- 관리 화면용. 꺼 둔 휴일까지 내려보낸다. -->
+    <select id="selectAllByPeriod" resultMap="holidayResultMap">
+        SELECT <include refid="holidayColumns"/>
+          FROM cmn_holiday
+         WHERE hldy_de BETWEEN #{from} AND #{to}
+         ORDER BY hldy_de, hldy_id
+    </select>
+
+    <select id="selectById" resultMap="holidayResultMap">
+        SELECT <include refid="holidayColumns"/>
+          FROM cmn_holiday
+         WHERE hldy_id = #{hldyId}
+    </select>
+
+    <!-- 같은 날 같은 이름의 휴일 개수. 수정할 때는 자기 자신을 뺀다. -->
+    <select id="countSameDay" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_holiday
+         WHERE hldy_de = #{hldyDe}
+           AND hldy_nm = #{hldyNm}
+        <if test="exceptId != null">
+           AND hldy_id &lt;&gt; #{exceptId}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="HolidayVO"
+            useGeneratedKeys="true" keyProperty="hldyId" keyColumn="hldy_id">
+        INSERT INTO cmn_holiday (hldy_de, hldy_nm, hldy_se_cd, hldy_dc, src_se_cd, use_yn, reg_user_id)
+        VALUES (#{hldyDe}, #{hldyNm}, #{hldySeCd}, #{hldyDc}, #{srcSeCd}, #{useYn}, #{regUserId})
+    </insert>
+
+    <!-- 출처구분은 고치지 않는다. 공공데이터에서 온 것인지 직접 넣은 것인지는 바뀌지 않는 사실이다. -->
+    <update id="update" parameterType="HolidayVO">
+        UPDATE cmn_holiday
+           SET hldy_de    = #{hldyDe},
+               hldy_nm    = #{hldyNm},
+               hldy_se_cd = #{hldySeCd},
+               hldy_dc    = #{hldyDc},
+               use_yn     = #{useYn},
+               upd_dt     = CURRENT_TIMESTAMP
+         WHERE hldy_id = #{hldyId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_holiday
+         WHERE hldy_id = #{hldyId}
+    </delete>
+
+</mapper>

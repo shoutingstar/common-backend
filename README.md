@@ -300,6 +300,87 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 - 2MB 까지. 서버가 받다가 끊고 400 으로 돌려준다.
 - 사진을 바꾸면 쓰던 파일을 지운다. 저장에 성공한 뒤에 지우므로 실패해도 사진이 사라지지 않는다.
 
+## 일정관리와 공휴일
+
+전자정부 표준프레임워크 **공통컴포넌트**의 일정관리·공휴일관리를 토대로 만들었다.
+공통컴포넌트 자체는 부트 스타터와 별개로 배포되는 Spring MVC + JSP 소스(`egovframework.com.*`)라
+이 저장소에 그대로 넣을 수 없다. 그래서 설계만 가져오고 구현은 이 저장소 구조로 했다.
+
+| 공통컴포넌트 | 이 저장소 |
+| --- | --- |
+| `COMTNRESTDE` (휴일관리) | `cmn_holiday` |
+| `RESTDE` / `RESTDE_NM` / `RESTDE_DC` | `hldy_de` / `hldy_nm` / `hldy_dc` |
+| `RESTDE_SE_CODE` (공통코드 COM017) | `hldy_se_cd` + `cmn/holiday/util/HolidayCode.java` |
+| `COMTNSCHDULINFO` (일정정보) | `cmn_schedule` |
+| `egovframework.com.sym.cal` | `cmn/holiday/` |
+| `egovframework.com.cop.smt` | `cmn/schedule/` |
+
+### 일정
+
+| 구분 | 코드 | 보는 사람 | 고치는 사람 |
+| --- | --- | --- | --- |
+| 개인일정 | `01` | 올린 사람만 | 올린 사람만 |
+| 전사공용일정 | `02` | 모든 로그인 사용자 | 관리자만 |
+
+- **대상은 언제나 토큰에서 꺼낸 본인이다.** 사용자 번호를 경로나 본문으로 받지 않는다.
+  요청 DTO(`ScheduleRequest`)에 `userId` 가 아예 없어서 본문에 끼워 넣어도 버려진다.
+- 남의 개인일정은 **SQL 에서부터 빠진다.** 화면에서 거르지 않는다.
+  번호를 직접 찍어 불러도 403 이 아니라 **404** 를 준다.
+  403 을 주면 그 번호의 일정이 있다는 사실까지 알려 주는 셈이기 때문이다.
+  관리자도 남의 개인일정은 보지 못한다.
+- 응답의 `editable` 은 서버가 판정해 내려 준다. 화면이 권한을 따로 계산하지 않는다.
+- 기간 조회는 "걸쳐 있는" 일정을 찾는다 (`bgn_de <= to AND end_de >= from`).
+  시작일만 보면 지난달에 시작해 이달까지 이어지는 일정이 달력에서 사라진다.
+- 종일 일정이면 시각을 `NULL` 로 둔다. 종일인데 시간이 보이는 꼴을 막는다.
+- 반복일정·첨부파일·중요도는 넣지 않았다. 공통컴포넌트에는 있지만 이번 범위가 아니다.
+
+### 공휴일
+
+| 구분 | 코드 | 어디서 오는가 |
+| --- | --- | --- |
+| 법정공휴일 | `01` | 공공데이터 동기화 |
+| 임시공휴일 | `02` | 공공데이터 동기화 (휴일명으로 갈라 담는다) |
+| 회사지정휴일 | `03` | 관리자가 화면에서 직접 등록 |
+
+출처는 `src_se_cd` 로 따로 둔다 (`01` 공공데이터 / `02` 직접등록).
+
+- 조회(`GET`)는 로그인한 사용자 누구나 한다. 달력에 쉬는 날을 칠해야 하기 때문이다.
+  등록·수정·삭제·동기화는 관리자만 한다.
+- **이 권한 확인은 인터셉터가 아니라 `EgovHolidayServiceImpl` 에서 한다.**
+  같은 `/api/holidays` 경로를 GET 은 모두가, 쓰기는 관리자만 쓰는데
+  `AdminInterceptor` 는 HTTP 메서드를 가려내지 못하기 때문이다.
+- 같은 날짜에 같은 이름은 한 번만 들어간다(`uk_cmn_holiday_de_nm`).
+  날짜만으로 막지 않은 것은 2025-05-05 처럼 어린이날과 부처님오신날이 겹치는 해가 있어서다.
+- `use_yn = 'N'` 으로 두면 달력에서는 빠지고 관리 화면에는 남는다.
+  "올해는 쉬지 않기로 한 날"을 지우지 않고 꺼 둘 수 있다.
+
+#### 공공데이터 동기화
+
+설·추석은 음력이라 해마다 날짜가 달라진다. 코드에 박아 둘 수 없어 밖에서 받아 온다.
+[공공데이터포털](https://www.data.go.kr/)의 **한국천문연구원 특일 정보** 를 쓴다.
+
+1. 공공데이터포털에 로그인해 "특일 정보" 활용신청을 하고 서비스키를 발급받는다.
+2. 환경변수로 넣고 띄운다. **서비스키는 저장소에 넣지 않는다.**
+
+   ```powershell
+   $env:HOLIDAY_SERVICE_KEY = "발급받은서비스키"; .\mvnw.cmd spring-boot:run
+   ```
+
+3. 공휴일관리 화면에서 연도를 고르고 `공공데이터 동기화` 를 누른다.
+
+| 환경변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `HOLIDAY_SERVICE_KEY` | (빈 값) | 공공데이터 서비스키. 비우면 동기화 버튼이 닫힌다 |
+| `HOLIDAY_BASE_URL` | 특일 정보 `getRestDeInfo` | 바꿀 일은 거의 없다 |
+
+- 포털이 주는 "인코딩"/"디코딩" 키 아무 쪽이나 넣어도 된다.
+  `%` 가 있으면 이미 인코딩된 것으로 보고 그대로 쓰고, 없으면 서버가 인코딩한다.
+- **동기화는 이미 있는 날을 건드리지 않는다.** 관리자가 손으로 고쳐 둔 것이 되돌아가지 않고,
+  회사지정휴일도 그대로 남는다. 여러 번 눌러도 같은 휴일이 겹쳐 쌓이지 않는다.
+- 서비스키가 없으면 `400` 과 함께 환경변수 이름을 알려 준다.
+  키가 거절되면 공공데이터가 준 사유("등록되지 않은 서비스키" 등)를 그대로 전한다.
+- 특일 정보에는 기념일·절기도 섞여 오므로 `isHoliday = Y` 인 것만 담는다.
+
 ## 메뉴와 권한
 
 메뉴 구조와 접근 권한을 코드가 아니라 데이터로 정한다.
@@ -361,12 +442,26 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | PUT | `/api/users/me/password` | 로그인 | 마이페이지: 비밀번호 변경 (기존 비밀번호 확인) |
 | POST | `/api/users/me/profile-image` | 로그인 | 마이페이지: 프로필 사진 업로드 (multipart) |
 | GET | `/api/users/me/profile-image` | 로그인 | 마이페이지: 프로필 사진 조회 |
+| GET | `/api/schedules?from=&to=` | 로그인 | 기간에 걸쳐 있는 내 개인일정 + 전사공용일정 |
+| GET | `/api/schedules/codes` | 로그인 | 일정구분 코드 목록 |
+| GET | `/api/schedules/{schdlId}` | 로그인 | 일정 한 건. 볼 수 없는 일정은 404 |
+| POST | `/api/schedules` | 로그인 | 일정 등록. 전사공용은 관리자만 |
+| PUT | `/api/schedules/{schdlId}` | 로그인 | 일정 수정. 개인일정은 본인만, 전사공용은 관리자만 |
+| DELETE | `/api/schedules/{schdlId}` | 로그인 | 일정 삭제. 수정과 같은 규칙 |
+| GET | `/api/holidays?from=&to=` | 로그인 | 달력용. 기간 안의 쉬는 날 |
+| GET | `/api/holidays/codes` | 로그인 | 휴일구분 코드 목록 + 동기화 가능 여부 |
+| GET | `/api/holidays/manage?from=&to=` | 관리자 | 관리 화면용. 꺼 둔 휴일까지 포함 |
+| POST | `/api/holidays` | 관리자 | 휴일 등록 (회사지정휴일 등) |
+| PUT | `/api/holidays/{hldyId}` | 관리자 | 휴일 수정 |
+| DELETE | `/api/holidays/{hldyId}` | 관리자 | 휴일 삭제 |
+| POST | `/api/holidays/sync?year=` | 관리자 | 공공데이터에서 그 해 법정공휴일을 받아 와 없는 것만 넣는다 |
 | GET | `/api/users` | 관리자 | 사용자 목록 |
 | PUT | `/api/users/{userId}/authority` | 관리자 | 사용자에게 권한 부여 |
 | GET | `/actuator/health` | 없음 | Actuator 헬스체크 |
 
 `/api/**` 는 기본적으로 로그인이 필요하고, 관리자 전용 경로까지 `cmn/config/WebMvcConfig.java`
-한 곳에서 정한다. 업무 API 를 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
+한 곳에서 정한다. 다만 `/api/holidays` 와 `/api/schedules` 는 GET 과 쓰기의 권한이 달라서
+인터셉터로 가르지 못한다. 이 둘만 서비스에서 확인한다(위 "일정관리와 공휴일" 참고). 업무 API 를 추가할 때는 `CLAUDE.md` 8항의 계층 구조를 따른다.
 
 CORS 는 `cmn/config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
 

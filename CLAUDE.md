@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday` |
 
 ## 1. 기본 개발 원칙
 
@@ -65,6 +65,8 @@ backend/
 | `cmn/menu/` | 메뉴 트리 관리 | `/api/menus/**` |
 | `cmn/program/` | 프로그램(화면 URL) 관리 | `/api/programs/**` |
 | `cmn/authority/` | 권한 목록, 권한-메뉴 매핑 | `/api/authorities/**` |
+| `cmn/schedule/` | 일정관리 (개인일정 / 전사공용일정) | `/api/schedules/**` |
+| `cmn/holiday/` | 공휴일관리 (법정·임시·회사지정), 공공데이터 동기화 | `/api/holidays/**` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
 `health` 는 DB 를 쓰지 않아 `dao` 가 없다.
@@ -79,6 +81,8 @@ backend/
 | `cmn/menu/dao/MenuDAO.java` | `cmn_menu` | `resources/mapper/MenuDAO.xml` |
 | `cmn/program/dao/ProgramDAO.java` | `cmn_program` | `resources/mapper/ProgramDAO.xml` |
 | `cmn/authority/dao/AuthorityDAO.java` | `cmn_authority`, `cmn_menu_authority` | `resources/mapper/AuthorityDAO.xml` |
+| `cmn/schedule/dao/ScheduleDAO.java` | `cmn_schedule` | `resources/mapper/ScheduleDAO.xml` |
+| `cmn/holiday/dao/HolidayDAO.java` | `cmn_holiday` | `resources/mapper/HolidayDAO.xml` |
 
 XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
 (예: `com.ldh.backend.cmn.user.dao.UserDAO`)
@@ -145,6 +149,38 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
   받는 형식은 JPG/PNG/GIF/WEBP 뿐이고 **SVG 는 받지 않는다** (스크립트를 넣을 수 있어 XSS 가 된다).
   내려줄 때는 판정한 Content-Type 과 `nosniff` 를 함께 단다.
 - 업로드 파일은 저장소에 넣지 않는다 (`.gitignore` 의 `upload/`).
+
+### 일정관리·공휴일 규칙
+
+전자정부 공통컴포넌트(`COMTNRESTDE` 휴일관리, `COMTNSCHDULINFO` 일정정보)를 토대로 한 설계다.
+공통컴포넌트 소스는 이 저장소에 넣지 않았다. Spring MVC + JSP 레거시라 붙지 않는다.
+
+- **일정의 대상은 언제나 토큰에서 꺼낸 본인이다.** 마이페이지와 같은 원칙이다.
+  `ScheduleRequest` 에 `userId` 를 두지 않으므로 본문에 끼워 넣어도 그대로 버려진다.
+- **남의 개인일정은 SQL 에서부터 뺀다.** 화면이나 서비스에서 뒤늦게 거르지 않는다.
+  번호를 직접 찍어 불러도 403 이 아니라 **404** 를 준다.
+  403 은 "그 번호의 일정이 있다"는 사실을 알려 주는 셈이기 때문이다. 관리자도 예외가 아니다.
+- 고칠 수 있는지(`editable`)는 **서버가 판정해서 내려 준다.** 화면이 따로 계산하면
+  서버와 어긋나고, 어긋나면 눌러 봐야 거절당하는 버튼이 생긴다.
+- 기간 조회는 걸쳐 있는 것까지 찾는다 (`bgn_de <= to AND end_de >= from`).
+  시작일만 보면 달을 걸친 일정이 달력에서 사라진다.
+- 종일 일정이면 시각을 `NULL` 로 저장한다. 화면이 알아서 숨기게 두지 않는다.
+- **공휴일은 조회만 전체 공개, 쓰기는 관리자 전용이다.**
+  같은 `/api/holidays` 경로를 메서드로 갈라야 해서 `AdminInterceptor` 로 막을 수 없다.
+  그래서 이 기능만 `EgovHolidayServiceImpl` 에서 `userService.isAdmin` 으로 확인한다.
+  새 기능을 만들 때 경로 전체가 관리자 전용이면 종전대로 `WebMvcConfig` 에 넣는다.
+- 휴일구분·출처구분·일정구분 코드값은 `util/HolidayCode.java`, `util/ScheduleCode.java`
+  한 곳에만 둔다. 공통코드 테이블이 생기면 그때 옮긴다.
+- 같은 날짜에 같은 이름의 휴일은 한 번만 들어간다. **날짜만으로 막지 않는다.**
+  2025-05-05 처럼 어린이날과 부처님오신날이 겹치는 해가 실제로 있다.
+- **공공데이터 동기화는 이미 있는 날을 건드리지 않는다.** 덮어쓰면 관리자가 손으로
+  고쳐 둔 것과 회사지정휴일이 되돌아간다. 여러 번 눌러도 안전해야 한다.
+- 공공데이터 서비스키는 환경변수 `HOLIDAY_SERVICE_KEY` 로만 받는다. 로그에 남기지 않고,
+  키가 들어가는 주소도 로그에 남기지 않는다.
+- 공공데이터 응답은 건수에 따라 모양이 달라진다 (0 건이면 `items` 가 빈 문자열,
+  1 건이면 `item` 이 객체, 여러 건이면 배열). 셋 다 받아 주고 테스트로 지킨다.
+- 외부 API 테스트는 네트워크를 타지 않는다. `PublicHolidayClient` 를 바꿔 끼운다.
+  망이 끊긴 자리에서 빨간불이 뜨면 그건 코드가 깨진 게 아니라 테스트가 잘못 만들어진 것이다.
 
 ### 세부 규칙
 
