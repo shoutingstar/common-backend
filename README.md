@@ -157,6 +157,44 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 - 인증이 필요한 경로는 `cmn/interceptor/AuthInterceptor` 가 막는다.
   쿠키를 우선 보고, 없으면 `Authorization: Bearer` 헤더도 받는다(API 도구 테스트용).
 
+## 회원가입
+
+로그인 화면의 `회원가입` 으로 들어간다. 필수정보 수집·이용에 동의해야 입력 화면이 열린다.
+
+| 단계 | 하는 일 |
+| --- | --- |
+| 아이디 | `GET /api/auth/check-id` 로 중복확인을 해야 신청이 된다 |
+| 비밀번호 | 아래 규칙을 지켜야 하고, 확인란과 같아야 한다 |
+| 이메일 | 인증코드를 받아 확인까지 끝내야 신청이 된다 |
+| 주소 | 카카오 우편번호 검색으로 채우고 상세주소를 직접 적는다 |
+
+### 비밀번호 규칙
+
+KISA `패스워드 선택 및 이용 안내서` 기준이다. 영문·숫자·특수문자를 문자 종류로 센다.
+
+- 3종을 모두 섞으면 **8자 이상**
+- 2종만 섞으면 **10자 이상**
+- 최대 20자, 공백 불가, 아이디를 넣을 수 없음
+
+규칙은 `cmn/login/util/PasswordPolicy.java` 한 곳에 있다.
+프론트에도 같은 내용이 `cmn/login/utils/password.ts` 에 있으니 바꿀 때 둘 다 고친다.
+
+### 이메일 인증
+
+`cmn_email_auth` 에 6자리 코드를 담고 10분간 유효하다. 5번 틀리면 다시 받아야 하고,
+재발송하면 이전 코드는 그 자리에서 만료된다. 이미 가입에 쓴 이메일로는 코드를 받을 수 없다.
+
+**지금은 메일을 보내지 않는다.** `app.mail.enabled` 가 기본값 `false` 라
+`LogEmailSender` 가 뜨고, 인증코드를 서버 로그에 남긴다.
+
+```
+WARN ... LogEmailSender : [개발용] 메일을 보내지 않고 인증코드를 로그에만 남긴다. email=..., code=123456
+```
+
+실제 발송으로 바꾸려면 `spring-boot-starter-mail` 을 추가하고
+`EmailSender` 를 구현한 빈(`@ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")`)을
+만든 뒤 설정에서 `app.mail.enabled: true` 로 올린다. SMTP 계정 정보는 환경변수로 주입한다.
+
 ## 메뉴와 권한
 
 메뉴 구조와 접근 권한을 코드가 아니라 데이터로 정한다.
@@ -191,7 +229,10 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | `/api/health` | 없음 | 앱 상태·시간 (연결 확인용) |
-| POST | `/api/auth/signup` | 없음 | 회원가입. 기본 권한 `USER` 가 부여된다 |
+| GET | `/api/auth/check-id?loginId=` | 없음 | 아이디 중복확인 |
+| POST | `/api/auth/email/send` | 없음 | 이메일 인증코드 발송 |
+| POST | `/api/auth/email/verify` | 없음 | 이메일 인증코드 확인 |
+| POST | `/api/auth/signup` | 없음 | 회원가입. 이메일 인증을 마쳐야 되고 기본 권한 `USER` 가 부여된다 |
 | POST | `/api/auth/login` | 없음 | 로그인. 토큰 2종을 httpOnly 쿠키로 내려준다 |
 | POST | `/api/auth/refresh` | Refresh 쿠키 | Access 토큰 재발급 (Refresh 토큰 회전) |
 | POST | `/api/auth/logout` | 없음 | Refresh 토큰 폐기 + 쿠키 삭제 |

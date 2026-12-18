@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority` |
 
 ## 1. 기본 개발 원칙
 
@@ -60,7 +60,7 @@ backend/
 | 기능 폴더 | 담당 | API |
 | --- | --- | --- |
 | `cmn/health/` | 상태 확인 | `/api/health` |
-| `cmn/login/` | 회원가입·로그인·토큰 재발급·로그아웃 | `/api/auth/**` |
+| `cmn/login/` | 회원가입(아이디 중복확인·이메일 인증 포함), 로그인, 토큰 재발급, 로그아웃 | `/api/auth/**` |
 | `cmn/user/` | 사용자 조회, 권한 부여, 관리자 여부 판정 | `/api/users/**`, `/api/auth/me` |
 | `cmn/menu/` | 메뉴 트리 관리 | `/api/menus/**` |
 | `cmn/program/` | 프로그램(화면 URL) 관리 | `/api/programs/**` |
@@ -75,6 +75,7 @@ backend/
 | --- | --- | --- |
 | `cmn/user/dao/UserDAO.java` | `cmn_user` | `resources/mapper/UserDAO.xml` |
 | `cmn/login/dao/AuthTokenDAO.java` | `cmn_auth_token` | `resources/mapper/AuthTokenDAO.xml` |
+| `cmn/login/dao/EmailAuthDAO.java` | `cmn_email_auth` | `resources/mapper/EmailAuthDAO.xml` |
 | `cmn/menu/dao/MenuDAO.java` | `cmn_menu` | `resources/mapper/MenuDAO.xml` |
 | `cmn/program/dao/ProgramDAO.java` | `cmn_program` | `resources/mapper/ProgramDAO.xml` |
 | `cmn/authority/dao/AuthorityDAO.java` | `cmn_authority`, `cmn_menu_authority` | `resources/mapper/AuthorityDAO.xml` |
@@ -91,7 +92,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/config/WebMvcConfig.java` | 인터셉터 등록 (열어 둘 경로, 관리자 전용 경로 정의) |
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
 | `cmn/interceptor/AdminInterceptor.java` | 관리자 전용 API 권한 확인 |
-| `cmn/exception/` | `NotFoundException`(404), `UnauthorizedException`(401), `ForbiddenException`(403), `DuplicateException`(409), 전역 예외 처리 |
+| `cmn/exception/` | `BadRequestException`(400), `UnauthorizedException`(401), `ForbiddenException`(403), `NotFoundException`(404), `DuplicateException`(409), 전역 예외 처리 |
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 
@@ -110,6 +111,15 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 - 관리자 전용 API 는 `WebMvcConfig` 의 `adminInterceptor` 경로 목록에 추가해서 막는다.
   컨트롤러마다 권한 검사 코드를 넣지 않는다.
 - 권한은 토큰이 아니라 요청마다 DB 에서 읽는다. 권한을 내리면 즉시 막히게 하기 위해서다.
+
+### 회원가입 규칙
+
+- 비밀번호 규칙은 `cmn/login/util/PasswordPolicy.java` 한 곳에서만 정한다.
+  화면에도 같은 규칙이 `frontend/src/cmn/login/utils/password.ts` 에 있으니 바꿀 때 둘 다 고친다.
+- 이메일 인증을 마치지 않으면 가입시키지 않는다. 확인은 서버에서 한다.
+- 메일 발송은 `EmailSender` 를 거친다. 기본값은 로그에 코드를 남기는 `LogEmailSender` 다.
+  실제 발송 구현을 붙일 때는 `app.mail.enabled: true` 로 올리고 SMTP 정보는 환경변수로 주입한다.
+- 인증코드·비밀번호 같은 값은 응답 본문에 담지 않는다.
 
 ### 세부 규칙
 

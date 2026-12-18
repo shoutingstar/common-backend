@@ -18,6 +18,8 @@ public interface UserDAO {
 
     int countByLoginId(@Param("loginId") String loginId);
 
+    int countByEmail(@Param("email") String email);
+
     void insert(UserVO user);
 
     int updateLoginSuccess(@Param("userId") Long userId);

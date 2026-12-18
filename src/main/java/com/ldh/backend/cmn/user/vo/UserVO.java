@@ -20,6 +20,20 @@ public class UserVO implements Serializable {
     private String email;
     /** 권한 코드 */
     private String authCd;
+    /** 휴대전화번호 */
+    private String mobileNo;
+    /** 집전화번호 */
+    private String telNo;
+    /** 우편번호 */
+    private String zipCd;
+    /** 주소 */
+    private String addr;
+    /** 상세주소 */
+    private String addrDetail;
+    /** 이메일 인증여부 (Y/N) */
+    private String emailVrfcYn;
+    /** 필수정보 수집·이용 동의 일시 */
+    private OffsetDateTime agreeDt;
     /** 사용여부 (Y/N) */
     private String useYn;
     /** 로그인 실패 횟수 */
@@ -77,6 +91,62 @@ public class UserVO implements Serializable {
 
     public void setAuthCd(String authCd) {
         this.authCd = authCd;
+    }
+
+    public String getMobileNo() {
+        return mobileNo;
+    }
+
+    public void setMobileNo(String mobileNo) {
+        this.mobileNo = mobileNo;
+    }
+
+    public String getTelNo() {
+        return telNo;
+    }
+
+    public void setTelNo(String telNo) {
+        this.telNo = telNo;
+    }
+
+    public String getZipCd() {
+        return zipCd;
+    }
+
+    public void setZipCd(String zipCd) {
+        this.zipCd = zipCd;
+    }
+
+    public String getAddr() {
+        return addr;
+    }
+
+    public void setAddr(String addr) {
+        this.addr = addr;
+    }
+
+    public String getAddrDetail() {
+        return addrDetail;
+    }
+
+    public void setAddrDetail(String addrDetail) {
+        this.addrDetail = addrDetail;
+    }
+
+    public String getEmailVrfcYn() {
+        return emailVrfcYn;
+    }
+
+    public void setEmailVrfcYn(String emailVrfcYn) {
+        this.emailVrfcYn = emailVrfcYn;
+    }
+
+    public OffsetDateTime getAgreeDt() {
+        return agreeDt;
+    }
+
+    public void setAgreeDt(OffsetDateTime agreeDt) {
+        this.agreeDt = agreeDt;
     }
 
     public String getUseYn() {

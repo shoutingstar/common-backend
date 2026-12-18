@@ -1,5 +1,6 @@
 package com.ldh.backend.cmn.login.service;
 
+import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
@@ -7,6 +8,15 @@ import com.ldh.backend.cmn.user.dto.UserResponse;
 
 /** 로그인·회원가입 등 인증 공통 서비스 인터페이스. */
 public interface EgovLoginService {
+
+    /** 아이디를 쓸 수 있는지 확인한다. */
+    IdCheckResponse checkLoginId(String loginId);
+
+    /** 이메일로 인증코드를 보낸다. 같은 이메일의 이전 코드는 만료시킨다. */
+    void sendEmailCode(String email);
+
+    /** 인증코드를 확인한다. 맞으면 그 이메일은 인증된 상태가 된다. */
+    void verifyEmailCode(String email, String code);
 
     /** 회원가입. 비밀번호는 BCrypt 해시로 저장한다. */
     UserResponse insertUser(SignupRequest request);

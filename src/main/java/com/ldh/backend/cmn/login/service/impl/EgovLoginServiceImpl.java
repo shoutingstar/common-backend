@@ -1,5 +1,7 @@
 package com.ldh.backend.cmn.login.service.impl;
 
+import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
@@ -7,6 +9,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ldh.backend.cmn.exception.BadRequestException;
+import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
+import com.ldh.backend.cmn.login.dto.EmailSendRequest;
+import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
@@ -20,7 +26,10 @@ import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.util.JwtProvider;
+import com.ldh.backend.cmn.login.service.EmailSender;
+import com.ldh.backend.cmn.login.util.PasswordPolicy;
 import com.ldh.backend.cmn.login.vo.AuthTokenVO;
+import com.ldh.backend.cmn.login.vo.EmailAuthVO;
 import com.ldh.backend.cmn.user.vo.UserVO;
 
 import io.jsonwebtoken.Claims;
@@ -33,15 +42,73 @@ import io.jsonwebtoken.Claims;
 @Transactional(readOnly = true)
 public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements EgovLoginService {
 
+    /** 인증코드 유효 시간. */
+    private static final Duration EMAIL_CODE_VALIDITY = Duration.ofMinutes(10);
+    /** 인증코드 입력 허용 횟수. 넘으면 다시 받아야 한다. */
+    private static final int EMAIL_CODE_MAX_TRY = 5;
+
     private final UserDAO userDAO;
     private final AuthTokenDAO authTokenDAO;
+    private final EmailAuthDAO emailAuthDAO;
     private final JwtProvider jwtProvider;
+    private final EmailSender emailSender;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final SecureRandom random = new SecureRandom();
 
-    public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, JwtProvider jwtProvider) {
+    public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, EmailAuthDAO emailAuthDAO,
+            JwtProvider jwtProvider, EmailSender emailSender) {
         this.userDAO = userDAO;
         this.authTokenDAO = authTokenDAO;
+        this.emailAuthDAO = emailAuthDAO;
         this.jwtProvider = jwtProvider;
+        this.emailSender = emailSender;
+    }
+
+    @Override
+    public IdCheckResponse checkLoginId(String loginId) {
+        if (loginId == null || loginId.isBlank()) {
+            throw new BadRequestException("아이디를 입력하세요.");
+        }
+        return new IdCheckResponse(loginId, userDAO.countByLoginId(loginId) == 0);
+    }
+
+    @Override
+    @Transactional
+    public void sendEmailCode(String email) {
+        // 이미 그 이메일로 가입한 사람이 있으면 코드를 보내지 않는다.
+        if (userDAO.countByEmail(email) > 0) {
+            throw new DuplicateException("이미 가입에 사용된 이메일입니다.");
+        }
+        // 이전에 보낸 코드는 못 쓰게 만료시킨다.
+        emailAuthDAO.expireByEmail(email);
+
+        String code = String.format("%06d", random.nextInt(1_000_000));
+        emailAuthDAO.insert(new EmailAuthVO(email, code, OffsetDateTime.now().plus(EMAIL_CODE_VALIDITY)));
+        emailSender.sendVerificationCode(email, code);
+        leaveaTrace("email code sent: " + email);
+    }
+
+    @Override
+    @Transactional
+    public void verifyEmailCode(String email, String code) {
+        EmailAuthVO auth = emailAuthDAO.selectLatestByEmail(email)
+                .orElseThrow(() -> new BadRequestException("인증코드를 먼저 받으세요."));
+
+        if ("Y".equals(auth.getVrfcYn())) {
+            return; // 이미 인증을 마쳤으면 그대로 통과시킨다.
+        }
+        if (auth.isExpired()) {
+            throw new BadRequestException("인증코드가 만료되었습니다. 다시 받아 주세요.");
+        }
+        if (auth.getTryCnt() >= EMAIL_CODE_MAX_TRY) {
+            throw new BadRequestException("입력 횟수를 넘었습니다. 인증코드를 다시 받아 주세요.");
+        }
+        if (!auth.getVrfcCd().equals(code)) {
+            emailAuthDAO.updateTryCnt(auth.getEmailAuthId());
+            throw new BadRequestException("인증코드가 일치하지 않습니다.");
+        }
+        emailAuthDAO.updateVerified(auth.getEmailAuthId());
+        leaveaTrace("email verified: " + email);
     }
 
     @Override
@@ -50,11 +117,33 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         if (userDAO.countByLoginId(request.loginId()) > 0) {
             throw new DuplicateException("이미 사용 중인 로그인 ID 입니다.");
         }
+        if (!request.password().equals(request.passwordConfirm())) {
+            throw new BadRequestException("비밀번호와 비밀번호 확인이 다릅니다.");
+        }
+        PasswordPolicy.validate(request.password());
+        if (request.password().contains(request.loginId())) {
+            throw new BadRequestException("비밀번호에 아이디를 넣을 수 없습니다.");
+        }
+        if (userDAO.countByEmail(request.email()) > 0) {
+            throw new DuplicateException("이미 가입에 사용된 이메일입니다.");
+        }
+        // 이메일 소유 확인을 마치지 않으면 가입시키지 않는다.
+        if (emailAuthDAO.countVerified(request.email()) == 0) {
+            throw new BadRequestException("이메일 인증을 먼저 끝내 주세요.");
+        }
+
         UserVO user = new UserVO();
         user.setLoginId(request.loginId());
         user.setUserNm(request.userNm());
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setEmail(request.email());
+        user.setMobileNo(request.mobileNo());
+        user.setTelNo(blankToNull(request.telNo()));
+        user.setZipCd(request.zipCd());
+        user.setAddr(request.addr());
+        user.setAddrDetail(request.addrDetail());
+        user.setEmailVrfcYn("Y");
+        user.setAgreeDt(OffsetDateTime.now());
         // 가입 직후에는 일반사용자 권한을 준다. 관리자 권한은 메뉴관리 화면에서 따로 부여한다.
         user.setAuthCd(EgovAuthorityService.DEFAULT_AUTH_CD);
         userDAO.insert(user);
@@ -115,6 +204,11 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         }
         authTokenDAO.revokeByValue(refreshToken);
         leaveaTrace("logout");
+    }
+
+    /** 빈 문자열은 DB 에 NULL 로 넣는다. 선택 입력 칸을 비워서 보낼 때를 위한 것이다. */
+    private static String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value;
     }
 
     /** Access/Refresh 토큰을 발급하고 Refresh 토큰을 DB 에 저장한다. */

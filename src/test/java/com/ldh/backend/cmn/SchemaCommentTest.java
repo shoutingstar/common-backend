@@ -27,7 +27,7 @@ class SchemaCommentTest {
     private JdbcTemplate jdbcTemplate;
 
     @ParameterizedTest
-    @ValueSource(strings = { "CMN_USER", "CMN_AUTH_TOKEN", "CMN_AUTHORITY",
+    @ValueSource(strings = { "CMN_USER", "CMN_AUTH_TOKEN", "CMN_EMAIL_AUTH", "CMN_AUTHORITY",
             "CMN_PROGRAM", "CMN_MENU", "CMN_MENU_AUTHORITY" })
     void everyColumnHasKoreanComment(String tableName) {
         List<Map<String, Object>> columns = jdbcTemplate.queryForList(

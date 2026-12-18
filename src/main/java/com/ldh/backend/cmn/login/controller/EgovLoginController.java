@@ -11,9 +11,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ldh.backend.cmn.login.dto.EmailSendRequest;
+import com.ldh.backend.cmn.login.dto.EmailVerifyRequest;
+import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
@@ -45,6 +49,26 @@ public class EgovLoginController {
         this.userService = userService;
         this.cookieUtil = cookieUtil;
         this.jwtProvider = jwtProvider;
+    }
+
+    /** 아이디 중복확인. 로그인 전에 쓰므로 열어 둔 경로다. */
+    @GetMapping("/check-id")
+    public IdCheckResponse checkId(@RequestParam String loginId) {
+        return loginService.checkLoginId(loginId);
+    }
+
+    /** 이메일 인증코드 발송. */
+    @PostMapping("/email/send")
+    public ResponseEntity<Void> sendEmailCode(@Valid @RequestBody EmailSendRequest request) {
+        loginService.sendEmailCode(request.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 이메일 인증코드 확인. */
+    @PostMapping("/email/verify")
+    public ResponseEntity<Void> verifyEmailCode(@Valid @RequestBody EmailVerifyRequest request) {
+        loginService.verifyEmailCode(request.email(), request.code());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/signup")

@@ -19,6 +19,7 @@
 
     <sql id="userColumns">
         user_id, login_id, user_nm, password, email, auth_cd,
+        mobile_no, tel_no, zip_cd, addr, addr_detail, email_vrfc_yn, agree_dt,
         use_yn, login_fail_cnt, last_login_dt, reg_dt, upd_dt
     </sql>
 
@@ -40,10 +41,20 @@
          WHERE login_id = #{loginId}
     </select>
 
+    <select id="countByEmail" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_user
+         WHERE email = #{email}
+    </select>
+
     <insert id="insert" parameterType="UserVO"
             useGeneratedKeys="true" keyProperty="userId" keyColumn="user_id">
-        INSERT INTO cmn_user (login_id, user_nm, password, email, auth_cd)
-        VALUES (#{loginId}, #{userNm}, #{password}, #{email}, #{authCd})
+        INSERT INTO cmn_user (login_id, user_nm, password, email, auth_cd,
+                              mobile_no, tel_no, zip_cd, addr, addr_detail,
+                              email_vrfc_yn, agree_dt)
+        VALUES (#{loginId}, #{userNm}, #{password}, #{email}, #{authCd},
+                #{mobileNo}, #{telNo}, #{zipCd}, #{addr}, #{addrDetail},
+                #{emailVrfcYn}, #{agreeDt})
     </insert>
 
     <update id="updateLoginSuccess">

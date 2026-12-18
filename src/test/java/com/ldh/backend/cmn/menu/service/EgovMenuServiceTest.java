@@ -20,6 +20,7 @@ import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.exception.DuplicateException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.program.service.EgovProgramService;
 import com.ldh.backend.cmn.user.service.EgovUserService;
@@ -44,6 +45,22 @@ class EgovMenuServiceTest {
 
     @Autowired
     private EgovLoginService loginService;
+
+    @Autowired
+    private EmailAuthDAO emailAuthDAO;
+
+    /**
+     * 이메일 인증까지 마치고 가입시킨다.
+     * 인증코드는 개발용 구현이 로그로만 내보내므로 DB 에서 바로 읽어 쓴다.
+     */
+    private UserResponse signup(String loginId, String userNm) {
+        String email = loginId + "@example.com";
+        loginService.sendEmailCode(email);
+        String code = emailAuthDAO.selectLatestByEmail(email).orElseThrow().getVrfcCd();
+        loginService.verifyEmailCode(email, code);
+        return loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
+                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
+    }
 
     @Test
     void 기본_메뉴가_트리로_조립된다() {
@@ -124,8 +141,7 @@ class EgovMenuServiceTest {
 
     @Test
     void 권한에_메뉴를_매핑하면_그_권한의_메뉴만_보인다() {
-        UserResponse user = loginService.insertUser(
-                new SignupRequest("menutester", "메뉴테스터", "Passw0rd!", null));
+        UserResponse user = signup("menutester", "메뉴테스터");
         assertThat(user.authCd()).isEqualTo("USER");
 
         // 권한이 비어 있으면 아무 메뉴도 안 보인다.
@@ -146,8 +162,7 @@ class EgovMenuServiceTest {
 
     @Test
     void 미사용_메뉴는_사이드바에_내려가지_않는다() {
-        UserResponse user = loginService.insertUser(
-                new SignupRequest("hiddenmenu", "숨김테스터", "Passw0rd!", null));
+        UserResponse user = signup("hiddenmenu", "숨김테스터");
         MenuResponse hidden = menuService.insertMenu(
                 new MenuRequest(null, null, "숨긴메뉴", 1, null, "N"));
         authorityService.updateMenuIds("USER", List.of(hidden.menuId()));
@@ -161,8 +176,7 @@ class EgovMenuServiceTest {
 
     @Test
     void 사용자에게_권한을_부여한다() {
-        UserResponse user = loginService.insertUser(
-                new SignupRequest("grantme", "권한테스터", "Passw0rd!", null));
+        UserResponse user = signup("grantme", "권한테스터");
         assertThat(userService.isAdmin(user.userId())).isFalse();
 
         UserResponse granted = userService.updateUserAuthority(user.userId(), "ADMIN");
@@ -173,8 +187,7 @@ class EgovMenuServiceTest {
 
     @Test
     void 없는_권한은_부여할_수_없다() {
-        UserResponse user = loginService.insertUser(
-                new SignupRequest("badauth", "없는권한", "Passw0rd!", null));
+        UserResponse user = signup("badauth", "없는권한");
 
         assertThatThrownBy(() -> userService.updateUserAuthority(user.userId(), "NOPE"))
                 .isInstanceOf(NotFoundException.class);

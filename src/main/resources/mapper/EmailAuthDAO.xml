@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.login.dao.EmailAuthDAO">
+
+    <insert id="insert" parameterType="EmailAuthVO"
+            useGeneratedKeys="true" keyProperty="emailAuthId" keyColumn="email_auth_id">
+        INSERT INTO cmn_email_auth (email, vrfc_cd, expire_dt)
+        VALUES (#{email}, #{vrfcCd}, #{expireDt})
+    </insert>
+
+    <select id="selectLatestByEmail" resultType="EmailAuthVO">
+        SELECT email_auth_id, email, vrfc_cd, expire_dt, vrfc_yn, try_cnt, reg_dt
+          FROM cmn_email_auth
+         WHERE email = #{email}
+         ORDER BY email_auth_id DESC
+         LIMIT 1
+    </select>
+
+    <update id="updateVerified">
+        UPDATE cmn_email_auth
+           SET vrfc_yn = 'Y'
+         WHERE email_auth_id = #{emailAuthId}
+    </update>
+
+    <update id="updateTryCnt">
+        UPDATE cmn_email_auth
+           SET try_cnt = try_cnt + 1
+         WHERE email_auth_id = #{emailAuthId}
+    </update>
+
+    <select id="countVerified" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_email_auth
+         WHERE email = #{email}
+           AND vrfc_yn = 'Y'
+           AND expire_dt > CURRENT_TIMESTAMP
+    </select>
+
+    <!-- 재발급 시 이전 코드를 못 쓰게 만료시킨다. 행은 이력으로 남긴다. -->
+    <update id="expireByEmail">
+        UPDATE cmn_email_auth
+           SET expire_dt = CURRENT_TIMESTAMP
+         WHERE email = #{email}
+           AND vrfc_yn = 'N'
+           AND expire_dt > CURRENT_TIMESTAMP
+    </update>
+
+</mapper>
