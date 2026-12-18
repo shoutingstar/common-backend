@@ -1,5 +1,3 @@
-| 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | cmn_user, cmn_auth_token, cmn_authority, cmn_program, cmn_menu, cmn_menu_authority |
 # 개발 지침 (common-backend)
 
 전자정부 표준프레임워크(eGovFrame) 5.0.0 기반 Spring Boot 백엔드 저장소의 개발 지침이다.
@@ -13,10 +11,10 @@
 | Spring Boot | 3.5.6 (eGovFrame parent 가 고정 — 임의로 올리지 말 것) |
 | Java | 17 |
 | 빌드 | Maven (`mvnw.cmd`) |
-| 데이터 접근 | MyBatis (`mybatis-spring-boot-starter` 3.0.5), XML Mapper |
+| 데이터 접근 | MyBatis (`mybatis-spring-boot-starter` 3.0.5). DAO 인터페이스 + XML Mapper |
 | DB | PostgreSQL 17 (`local` 프로파일) / H2 (`h2` 프로파일, 테스트용) |
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
-| 기본 패키지 | `com.ldh.backend` |
+| 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
 | 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority` |
 
@@ -32,57 +30,78 @@
 ## 2. 공통 요소 관리 (CMN)
 
 공통 기능은 반드시 `cmn` 패키지 하위에서 관리한다.
+`cmn` 안에서는 **기능 단위로 대표 폴더**를 만들고 그 아래에 계층 폴더를 둔다.
+계층을 먼저 나눈 뒤 그 밑에 모든 기능을 늘어놓지 않는다.
 
 ```
 backend/
 └── src/main/java/
     └── com/ldh/backend/
         ├── cmn/
-        │   ├── config/
-        │   ├── controller/
-        │   ├── service/
-        │   ├── service/impl/
-        │   ├── mapper/
-        │   ├── vo/
-        │   ├── util/
+        │   ├── config/            ← 기능에 속하지 않는 횡단 요소
+        │   ├── interceptor/
         │   ├── exception/
-        │   └── interceptor/
+        │   ├── util/
+        │   └── <기능명>/          ← 기능별 대표 폴더
+        │       ├── controller/
+        │       ├── service/
+        │       ├── service/impl/
+        │       ├── dao/
+        │       ├── dto/
+        │       └── vo/
         └── 업무별 패키지/
 ```
 
-### 현재 cmn 구성
+`config` `interceptor` `exception` `util` 은 특정 기능의 것이 아니므로 `cmn` 바로 아래에 둔다.
+이 네 개 외에는 `cmn` 바로 아래에 클래스를 두지 않는다.
+
+### 현재 cmn 기능 폴더
+
+| 기능 폴더 | 담당 | API |
+| --- | --- | --- |
+| `cmn/health/` | 상태 확인 | `/api/health` |
+| `cmn/login/` | 회원가입·로그인·토큰 재발급·로그아웃 | `/api/auth/**` |
+| `cmn/user/` | 사용자 조회, 권한 부여, 관리자 여부 판정 | `/api/users/**`, `/api/auth/me` |
+| `cmn/menu/` | 메뉴 트리 관리 | `/api/menus/**` |
+| `cmn/program/` | 프로그램(화면 URL) 관리 | `/api/programs/**` |
+| `cmn/authority/` | 권한 목록, 권한-메뉴 매핑 | `/api/authorities/**` |
+
+각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
+`health` 는 DB 를 쓰지 않아 `dao` 가 없다.
+
+### DAO 와 테이블
+
+| DAO | 담당 테이블 | SQL |
+| --- | --- | --- |
+| `cmn/user/dao/UserDAO.java` | `cmn_user` | `resources/mapper/UserDAO.xml` |
+| `cmn/login/dao/AuthTokenDAO.java` | `cmn_auth_token` | `resources/mapper/AuthTokenDAO.xml` |
+| `cmn/menu/dao/MenuDAO.java` | `cmn_menu` | `resources/mapper/MenuDAO.xml` |
+| `cmn/program/dao/ProgramDAO.java` | `cmn_program` | `resources/mapper/ProgramDAO.xml` |
+| `cmn/authority/dao/AuthorityDAO.java` | `cmn_authority`, `cmn_menu_authority` | `resources/mapper/AuthorityDAO.xml` |
+
+XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
+(예: `com.ldh.backend.cmn.user.dao.UserDAO`)
+
+### 횡단 요소
 
 | 경로 | 내용 |
 | --- | --- |
 | `cmn/config/EgovConfig.java` | eGovFrame 공통 빈 (`messageSource`, `leaveaTrace`, traceHandler) |
 | `cmn/config/CorsConfig.java` | `/api/**` CORS 설정 |
 | `cmn/config/WebMvcConfig.java` | 인터셉터 등록 (열어 둘 경로, 관리자 전용 경로 정의) |
-| `cmn/controller/HealthController.java` | `GET /api/health` |
-| `cmn/controller/EgovLoginController.java` | 인증 API (`/api/auth/**`) |
-| `cmn/controller/EgovMenuController.java` | 메뉴 API (`/api/menus/**`) |
-| `cmn/controller/EgovProgramController.java` | 프로그램 API (`/api/programs/**`) |
-| `cmn/controller/EgovAuthorityController.java` | 권한 API (`/api/authorities/**`) |
-| `cmn/controller/EgovUserController.java` | 사용자 권한 부여 API (`/api/users/**`) |
-| `cmn/service/EgovHealthService.java` | 상태 조회 서비스 인터페이스 |
-| `cmn/service/EgovLoginService.java` | 인증 서비스 인터페이스 |
-| `cmn/service/EgovMenuService.java` | 메뉴 서비스 인터페이스 |
-| `cmn/service/EgovProgramService.java` | 프로그램 서비스 인터페이스 |
-| `cmn/service/EgovAuthorityService.java` | 권한 서비스 인터페이스 (`ADMIN_AUTH_CD` 등 권한 코드 상수) |
-| `cmn/service/impl/` | 위 인터페이스 구현체. 모두 `EgovAbstractServiceImpl` 상속 |
-| `cmn/mapper/UserMapper.java` | `cmn_user` 접근 |
-| `cmn/mapper/AuthTokenMapper.java` | `cmn_auth_token` 접근 |
-| `cmn/mapper/MenuMapper.java` | `cmn_menu` 접근 |
-| `cmn/mapper/ProgramMapper.java` | `cmn_program` 접근 |
-| `cmn/mapper/AuthorityMapper.java` | `cmn_authority`, `cmn_menu_authority` 접근 |
-| `cmn/dto/` | 요청·응답 record |
-| `cmn/vo/` | 테이블별 VO (`UserVO`, `AuthTokenVO`, `MenuVO`, `ProgramVO`, `AuthorityVO`, `HealthVO`) |
-| `cmn/util/JwtProvider.java` | JWT 발급·검증 |
-| `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
 | `cmn/interceptor/AdminInterceptor.java` | 관리자 전용 API 권한 확인 |
 | `cmn/exception/` | `NotFoundException`(404), `UnauthorizedException`(401), `ForbiddenException`(403), `DuplicateException`(409), 전역 예외 처리 |
+| `cmn/util/JwtProvider.java` | JWT 발급·검증 |
+| `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 
-`cmn/dto` 는 2항 예시에는 없지만 업무 패키지와 같은 기준으로 요청·응답 record 를 담는다.
+### 기능 사이의 참조
+
+- 다른 기능의 기능이 필요하면 그 기능의 **Service 인터페이스**를 주입받는다.
+  (예: `EgovLoginController` 가 `/api/auth/me` 에서 `EgovUserService.selectUser` 를 쓴다.)
+- 다른 기능의 DAO 를 직접 주입받는 것은 ServiceImpl 안에서만, 꼭 필요할 때만 한다.
+  (예: `EgovMenuServiceImpl` 이 메뉴 삭제 전에 `AuthorityDAO` 로 매핑을 정리한다.)
+- 같은 메서드를 두 기능의 Service 에 중복해서 두지 않는다. 담당 기능 한 곳에만 둔다.
 
 ### 권한 처리
 
@@ -224,7 +243,7 @@ Controller, Service, ServiceImpl 계층을 명확하게 분리하여 개발한�
 - HTTP 요청 파라미터, PathVariable, RequestBody 등을 전달받는다.
 - 입력값에 대한 기본적인 유효성 검증을 수행한다.
 - 비즈니스 로직을 Controller 에 작성하지 않는다.
-- DB 접근 및 Mapper 를 직접 호출하지 않는다.
+- DB 접근 및 DAO 를 직접 호출하지 않는다.
 - 실제 업무 처리는 반드시 Service 계층으로 전달한다.
 - Service 실행 결과를 받아 API 응답 형태로 반환한다.
 
@@ -238,16 +257,18 @@ Controller, Service, ServiceImpl 계층을 명확하게 분리하여 개발한�
 ### 8-3. ServiceImpl 계층
 
 - 실제 비즈니스 로직은 ServiceImpl 에서 구현한다.
-- DB 조회, 등록, 수정, 삭제 등의 처리는 ServiceImpl 에서 Mapper 를 호출하여 수행한다.
+- DB 조회, 등록, 수정, 삭제 등의 처리는 ServiceImpl 에서 DAO 를 호출하여 수행한다.
 - 업무 규칙 및 데이터 처리 로직을 ServiceImpl 에서 관리한다.
-- 필요한 경우 여러 Mapper 및 공통 서비스를 조합하여 처리한다.
+- 필요한 경우 여러 DAO 및 다른 기능의 Service 를 조합하여 처리한다.
 - 트랜잭션 처리가 필요한 경우 적절한 트랜잭션 관리를 적용한다.
 
-### 8-4. Mapper 계층
+### 8-4. DAO 계층
 
-- Mapper 는 데이터베이스 접근 및 SQL 실행을 담당한다.
-- SQL 은 MyBatis Mapper XML(`src/main/resources/mapper/**/*.xml`) 에 작성한다.
-- Mapper 에 비즈니스 로직을 작성하지 않는다.
+- DAO 는 데이터베이스 접근 및 SQL 실행을 담당한다.
+- DAO 인터페이스는 기능 폴더의 `dao` 아래에 `<이름>DAO.java` 로 둔다.
+- SQL 은 MyBatis XML(`src/main/resources/mapper/<이름>DAO.xml`) 에 작성하고,
+  `namespace` 를 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
+- DAO 에 비즈니스 로직을 작성하지 않는다.
 
 ### 8-5. 표준 호출 구조
 
@@ -264,7 +285,7 @@ Service         업무 메서드 정의
 ServiceImpl     비즈니스 로직 구현
   │
   ▼
-Mapper          SQL 실행
+DAO             SQL 실행
   │
   ▼
 Database
@@ -273,28 +294,30 @@ Database
 ### 8-6. 필수 준수 사항
 
 - Controller 에 비즈니스 로직을 작성하지 않는다.
-- Controller 에서 Mapper 를 직접 호출하지 않는다.
+- Controller 에서 DAO 를 직접 호출하지 않는다.
 - Service 인터페이스와 ServiceImpl 구현체를 분리한다.
 - 비즈니스 로직은 ServiceImpl 에서 구현한다.
-- 데이터베이스 접근은 Mapper 를 통해 수행한다.
+- 데이터베이스 접근은 DAO 를 통해 수행한다.
 - 기존 전자정부프레임워크의 계층 구조 및 네이밍 규칙을 우선적으로 준수한다.
 
-### 8-7. 업무 패키지 표준 구성
+### 8-7. 기능 폴더 표준 구성
 
-새 업무는 `com.ldh.backend.<업무명>` 아래에 다음 구성으로 만든다.
+새 기능은 **대표 폴더를 먼저 만들고** 그 아래에 계층 폴더를 둔다.
+공통 기능은 `com.ldh.backend.cmn.<기능명>`, 업무 기능은 `com.ldh.backend.<업무명>` 아래에 만든다.
 
 ```
-com/ldh/backend/<업무명>/
-├── web/<업무>Controller.java                     # Controller
-├── dto/<업무>Request.java, <업무>Response.java   # 요청/응답 DTO
-├── service/Egov<업무>Service.java                # Service 인터페이스
-├── service/<업무>VO.java                         # VO
-└── service/impl/Egov<업무>ServiceImpl.java       # 비즈니스 로직
-    service/impl/<업무>Mapper.java                # Mapper 인터페이스
+<기능명>/
+├── controller/Egov<기능>Controller.java    # API 요청·응답
+├── service/Egov<기능>Service.java          # Service 인터페이스
+├── service/impl/Egov<기능>ServiceImpl.java # 비즈니스 로직
+├── dao/<기능>DAO.java                      # DB 접근 인터페이스
+├── dto/<기능>Request.java                  # 요청·응답 record
+│   dto/<기능>Response.java
+└── vo/<기능>VO.java                        # 테이블 1:1 VO
 ```
 
-SQL 은 `src/main/resources/mapper/<업무>Mapper.xml` 에 둔다.
-현재 업무 패키지는 없다. `cmn` 만 있는 상태에서 시작한다.
+SQL 은 `src/main/resources/mapper/<기능>DAO.xml` 에 둔다.
+현재 업무 패키지는 없다. `cmn` 아래 기능 폴더만 있는 상태다.
 
 ## 최종 원칙
 

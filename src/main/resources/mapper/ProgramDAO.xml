@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.program.dao.ProgramDAO">
+
+    <resultMap id="programResultMap" type="ProgramVO">
+        <id     property="programId"  column="program_id"/>
+        <result property="programNm"  column="program_nm"/>
+        <result property="programUrl" column="program_url"/>
+        <result property="programDc"  column="program_dc"/>
+        <result property="useYn"      column="use_yn"/>
+        <result property="regDt"      column="reg_dt"/>
+        <result property="updDt"      column="upd_dt"/>
+    </resultMap>
+
+    <sql id="programColumns">
+        program_id, program_nm, program_url, program_dc, use_yn, reg_dt, upd_dt
+    </sql>
+
+    <select id="selectAll" resultMap="programResultMap">
+        SELECT <include refid="programColumns"/>
+          FROM cmn_program
+         ORDER BY program_id
+    </select>
+
+    <select id="selectById" resultMap="programResultMap">
+        SELECT <include refid="programColumns"/>
+          FROM cmn_program
+         WHERE program_id = #{programId}
+    </select>
+
+    <select id="countByUrl" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_program
+         WHERE program_url = #{programUrl}
+        <if test="exceptId != null">
+           AND program_id &lt;&gt; #{exceptId}
+        </if>
+    </select>
+
+    <select id="countMenuUsing" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_menu
+         WHERE program_id = #{programId}
+    </select>
+
+    <insert id="insert" parameterType="ProgramVO"
+            useGeneratedKeys="true" keyProperty="programId" keyColumn="program_id">
+        INSERT INTO cmn_program (program_nm, program_url, program_dc, use_yn)
+        VALUES (#{programNm}, #{programUrl}, #{programDc}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="ProgramVO">
+        UPDATE cmn_program
+           SET program_nm  = #{programNm},
+               program_url = #{programUrl},
+               program_dc  = #{programDc},
+               use_yn      = #{useYn},
+               upd_dt      = CURRENT_TIMESTAMP
+         WHERE program_id = #{programId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_program
+         WHERE program_id = #{programId}
+    </delete>
+
+</mapper>

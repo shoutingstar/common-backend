@@ -5,7 +5,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.ldh.backend.cmn.exception.ForbiddenException;
 import com.ldh.backend.cmn.exception.UnauthorizedException;
-import com.ldh.backend.cmn.service.EgovAuthorityService;
+import com.ldh.backend.cmn.user.service.EgovUserService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,10 +19,10 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class AdminInterceptor implements HandlerInterceptor {
 
-    private final EgovAuthorityService authorityService;
+    private final EgovUserService userService;
 
-    public AdminInterceptor(EgovAuthorityService authorityService) {
-        this.authorityService = authorityService;
+    public AdminInterceptor(EgovUserService userService) {
+        this.userService = userService;
     }
 
     @Override
@@ -34,7 +34,7 @@ public class AdminInterceptor implements HandlerInterceptor {
         if (!(userId instanceof Long id)) {
             throw new UnauthorizedException("로그인이 필요합니다.");
         }
-        if (!authorityService.isAdmin(id)) {
+        if (!userService.isAdmin(id)) {
             throw new ForbiddenException("관리자 권한이 필요합니다.");
         }
         return true;

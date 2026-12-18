@@ -9,21 +9,39 @@ Spring Boot 3.5.6 / Java 17 / Maven / MyBatis / PostgreSQL 17.
 common-backend
 ├─ src/main/java/com/ldh/backend
 │  └─ cmn/                            공통 영역 (CLAUDE.md 2항)
-│     ├─ config/                      CORS, eGov 공통 빈(EgovConfig)
-│     ├─ controller/HealthController  연결 확인용 엔드포인트
-│     ├─ service/ + service/impl/     공통 서비스
-│     ├─ vo/                          공통 VO
-│     └─ exception/                   공통 예외·전역 예외 처리
+│     ├─ config/                      CORS, 인터셉터 등록, eGov 공통 빈(EgovConfig)
+│     ├─ interceptor/                 토큰 검증(Auth), 관리자 확인(Admin)
+│     ├─ exception/                   공통 예외·전역 예외 처리
+│     ├─ util/                        JwtProvider, CookieUtil
+│     ├─ health/                      상태 확인
+│     ├─ login/                       회원가입·로그인·토큰
+│     ├─ user/                        사용자 조회·권한 부여
+│     ├─ menu/                        메뉴 트리
+│     ├─ program/                     화면(프로그램) URL
+│     └─ authority/                   권한, 권한-메뉴 매핑
 ├─ src/main/resources
 │  ├─ application.yml                 공통 설정
 │  ├─ application-local.yml           PostgreSQL 프로파일 (기본)
 │  ├─ application-h2.yml              DB 없이 띄우는 인메모리 프로파일
+│  ├─ mapper/*DAO.xml                 MyBatis SQL
 │  ├─ db/schema.sql                   테이블 정의 (기동 시 자동 적용)
 │  └─ messages/message-ldh.properties 프로젝트 메시지
 └─ db/init.sql                        PostgreSQL DB·계정 생성 스크립트
 ```
 
-업무 패키지는 `com.ldh.backend.<업무명>` 으로 추가한다. 구조는 `CLAUDE.md` 8항 참고.
+기능 폴더(`health` `login` `user` `menu` `program` `authority`)는 모두 같은 구성을 따른다.
+
+```
+<기능명>/
+├─ controller/      API 요청·응답
+├─ service/         인터페이스
+├─ service/impl/    비즈니스 로직
+├─ dao/             DB 접근 (<이름>DAO)
+├─ dto/             요청·응답 record
+└─ vo/              테이블 1:1 VO
+```
+
+업무 패키지는 `com.ldh.backend.<업무명>` 으로 추가하고 같은 구성을 쓴다. 자세한 규칙은 `CLAUDE.md` 2항·8항 참고.
 
 ## 요구 사항
 
@@ -96,27 +114,28 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 - `EgovAbstractServiceImpl` 은 `@Resource` 로 `messageSource` 와 `leaveaTrace` 빈을 주입받는다.
   기존 eGov 프로젝트의 `context-common.xml` 에 해당하는 설정을
   `com.ldh.backend.cmn.config.EgovConfig` 에 자바 설정으로 두었다.
-- 업무 코드 구조(표준프레임워크 관례)
+- 업무 코드 구조는 `CLAUDE.md` 8-7 의 기능 폴더 구성을 따른다.
   ```
   com.ldh.backend.<업무명>
-  ├─ service
-  │  ├─ Egov<업무>Service.java         서비스 인터페이스
-  │  ├─ <업무>VO.java                  VO
-  │  └─ impl
-  │     ├─ Egov<업무>ServiceImpl.java  extends EgovAbstractServiceImpl
-  │     └─ <업무>Mapper.java           @Mapper 인터페이스
-  ├─ dto                               API 요청/응답 record
-  └─ web/<업무>Controller.java         REST 컨트롤러
+  ├─ controller/Egov<업무>Controller.java    REST 컨트롤러
+  ├─ service/Egov<업무>Service.java          서비스 인터페이스
+  ├─ service/impl/Egov<업무>ServiceImpl.java extends EgovAbstractServiceImpl
+  ├─ dao/<업무>DAO.java                      @Mapper 붙인 DB 접근 인터페이스
+  ├─ dto/                                    API 요청·응답 record
+  └─ vo/<업무>VO.java                        VO
   ```
 - `leaveaTrace("...")` 출력은 `logging.level.org.egovframe.rte.fdl.cmmn.trace: debug` 일 때 보인다.
 
 ## MyBatis
 
-- SQL 은 `src/main/resources/mapper/*.xml` 에 모은다 (업무 추가 시 생성).
-- 매퍼 인터페이스는 `@Mapper` 를 붙이면 자동 등록된다. 위치는 `<업무>.service.impl` 패키지.
+- SQL 은 `src/main/resources/mapper/<이름>DAO.xml` 에 모은다.
+- DAO 인터페이스는 기능 폴더의 `dao` 패키지에 두고 `@Mapper` 를 붙이면 자동 등록된다.
+  (MyBatis 의 애노테이션 이름이 `@Mapper` 일 뿐, 클래스명은 `DAO` 로 통일한다.)
+- XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
+  (예: `com.ldh.backend.cmn.user.dao.UserDAO`)
 - `map-underscore-to-camel-case: true` 라서 `created_at` → `createdAt` 로 자동 매핑된다.
 - `type-aliases-package: com.ldh.backend` 라서 XML 에서 `type="XxxVO"` 처럼 클래스명만 쓸 수 있다.
-- 새 기능을 추가할 때: VO → `XxxMapper` 인터페이스 → `mapper/XxxMapper.xml` → 서비스(인터페이스+Impl) → 컨트롤러 순서.
+- 새 기능을 추가할 때: VO → `XxxDAO` 인터페이스 → `mapper/XxxDAO.xml` → 서비스(인터페이스+Impl) → 컨트롤러 순서.
 - 실행되는 SQL 을 보려면 `application.yml` 의 `logging.level.com.ldh.backend: debug` 를 유지한다.
 
 ## 로그인 인증
