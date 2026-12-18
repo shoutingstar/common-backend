@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -45,6 +47,23 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
                 .orElse("잘못된 요청입니다.");
         return ResponseEntity.badRequest().body(body(HttpStatus.BAD_REQUEST, message));
+    }
+
+    /** 올린 파일이 제한보다 클 때. 서버가 받다가 끊으므로 컨트롤러까지 오지 않는다. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleMaxUploadSize(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(body(HttpStatus.BAD_REQUEST, "파일이 너무 큽니다. 2MB 까지 올릴 수 있습니다."));
+    }
+
+    /**
+     * 파일 업로드 요청이 아닌데 업로드 API 를 부른 경우 등.
+     * 보낸 쪽 잘못이므로 500 이 아니라 400 으로 돌려준다.
+     */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Map<String, Object>> handleMultipart(MultipartException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(body(HttpStatus.BAD_REQUEST, "파일을 함께 보내야 합니다."));
     }
 
     private Map<String, Object> body(HttpStatus status, String message) {

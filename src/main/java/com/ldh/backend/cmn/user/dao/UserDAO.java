@@ -32,6 +32,12 @@ public interface UserDAO {
 
     int updateLoginFail(@Param("userId") Long userId);
 
+    /** 마이페이지에서 고친 내 정보를 저장한다. 아이디·이메일·권한은 건드리지 않는다. */
+    int updateProfile(UserVO user);
+
+    /** 프로필 사진 경로를 저장한다. 지울 때는 null 을 넣는다. */
+    int updateProfileImage(@Param("userId") Long userId, @Param("proflImgPath") String proflImgPath);
+
     /** 사용자 목록 (권한 부여 화면용). */
     List<UserVO> selectAll();
 

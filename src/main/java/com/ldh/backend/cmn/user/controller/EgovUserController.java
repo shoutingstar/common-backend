@@ -2,20 +2,39 @@ package com.ldh.backend.cmn.user.controller;
 
 import java.util.List;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.ldh.backend.cmn.interceptor.AuthInterceptor;
+import com.ldh.backend.cmn.user.dto.MyProfileResponse;
+import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
+import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
 import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 
 import jakarta.validation.Valid;
 
-/** 사용자 API. 관리자 전용 (권한 부여용). */
+/**
+ * 사용자 API.
+ *
+ * {@code /api/users/me**} 는 로그인한 본인의 마이페이지라 모든 사용자에게 열려 있고,
+ * 나머지는 관리자 전용이다 (WebMvcConfig 의 adminInterceptor 가 가른다).
+ * 대상 사용자는 언제나 토큰에서 꺼낸 본인이다. 경로로 받지 않으므로 남의 정보에 닿을 수 없다.
+ */
 @RestController
 @RequestMapping("/api/users")
 public class EgovUserController {
@@ -29,6 +48,60 @@ public class EgovUserController {
     @GetMapping
     public List<UserResponse> users() {
         return userService.selectUserList();
+    }
+
+    /** 마이페이지: 내 정보 조회. */
+    @GetMapping("/me")
+    public MyProfileResponse myProfile(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId) {
+        return userService.selectMyProfile(userId);
+    }
+
+    /** 마이페이지: 내 정보 수정. */
+    @PutMapping("/me")
+    public MyProfileResponse updateMyProfile(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
+            @Valid @RequestBody ProfileUpdateRequest request) {
+        return userService.updateMyProfile(userId, request);
+    }
+
+    /** 마이페이지: 비밀번호 변경. 바꾸면 기존 로그인은 모두 끊기므로 다시 로그인해야 한다. */
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
+            @Valid @RequestBody PasswordChangeRequest request) {
+        userService.changePassword(userId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 마이페이지: 프로필 사진 업로드. */
+    @PostMapping("/me/profile-image")
+    public MyProfileResponse uploadProfileImage(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
+            @RequestParam("file") MultipartFile file) {
+        return userService.updateProfileImage(userId, file);
+    }
+
+    /**
+     * 마이페이지: 프로필 사진 내려받기.
+     *
+     * Content-Type 은 파일 내용으로 판정한 값을 직접 단다.
+     * nosniff 를 붙여 브라우저가 내용을 보고 HTML 로 해석하지 못하게 막는다.
+     */
+    @GetMapping("/me/profile-image")
+    public ResponseEntity<byte[]> profileImage(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId) {
+        StoredImage image = userService.selectProfileImage(userId);
+        if (image == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.contentType()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Disposition", "inline")
+                // 사진을 바꾸면 바로 보여야 하므로 캐시하지 않는다.
+                .cacheControl(CacheControl.noStore())
+                .body(image.bytes());
     }
 
     /** 사용자에게 권한을 부여한다. */

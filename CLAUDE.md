@@ -61,7 +61,7 @@ backend/
 | --- | --- | --- |
 | `cmn/health/` | 상태 확인 | `/api/health` |
 | `cmn/login/` | 회원가입, 로그인, 아이디 찾기, 비밀번호 재설정, 토큰 재발급, 로그아웃 | `/api/auth/**` |
-| `cmn/user/` | 사용자 조회, 권한 부여, 관리자 여부 판정 | `/api/users/**`, `/api/auth/me` |
+| `cmn/user/` | 사용자 조회, 권한 부여, 관리자 여부 판정, 마이페이지(내 정보·비밀번호·프로필 사진) | `/api/users/**`, `/api/auth/me` |
 | `cmn/menu/` | 메뉴 트리 관리 | `/api/menus/**` |
 | `cmn/program/` | 프로그램(화면 URL) 관리 | `/api/programs/**` |
 | `cmn/authority/` | 권한 목록, 권한-메뉴 매핑 | `/api/authorities/**` |
@@ -87,7 +87,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 
 | 경로 | 내용 |
 | --- | --- |
-| `cmn/config/EgovConfig.java` | eGovFrame 공통 빈 (`messageSource`, `leaveaTrace`, traceHandler) |
+| `cmn/config/EgovConfig.java` | eGovFrame 공통 빈 (`messageSource`, `leaveaTrace`, traceHandler) + `PasswordEncoder` |
 | `cmn/config/CorsConfig.java` | `/api/**` CORS 설정 |
 | `cmn/config/WebMvcConfig.java` | 인터셉터 등록 (열어 둘 경로, 관리자 전용 경로 정의) |
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
@@ -128,6 +128,23 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 - **아이디 찾기·비밀번호 재설정은 화면의 "인증했다"를 믿지 않는다.**
   인증코드를 함께 받아 서버에서 다시 확인한다. 화면을 거치지 않고 API 만 호출해도 막힌다.
 - 비밀번호를 바꾸면 그 계정의 Refresh 토큰을 모두 폐기하고, 쓴 인증코드를 만료시킨다.
+
+### 마이페이지 규칙
+
+- 대상은 **언제나 토큰에서 꺼낸 본인**이다. 사용자 번호를 경로나 본문으로 받지 않는다.
+  남의 것을 건드릴 수 있는 길을 아예 만들지 않으려는 것이다.
+- 수정 요청 DTO 에는 **고칠 수 있는 항목만** 둔다.
+  아이디·이메일·권한·사용여부를 넣지 않으므로 본문에 끼워 넣어도 그대로 버려진다.
+- 수정 검증 규칙은 회원가입과 같게 맞춘다. 가입은 되는데 수정은 안 되는 값이 생기지 않게 한다.
+- 비밀번호 변경은 이메일 인증 대신 **기존 비밀번호**로 본인을 확인한다.
+  바꾸면 Refresh 토큰을 모두 폐기한다 (재설정과 같다).
+- 비밀번호 해시는 `EgovConfig` 의 `PasswordEncoder` 빈 하나만 쓴다.
+  `new BCryptPasswordEncoder()` 를 각자 만들지 않는다. 강도가 갈리면 같은 비밀번호가 다르게 저장된다.
+- **업로드 파일은 보내온 파일명과 Content-Type 을 믿지 않는다.**
+  실제 바이트 시그니처로 형식을 판정하고 저장할 이름은 서버가 짓는다 (`ProfileImageStore`).
+  받는 형식은 JPG/PNG/GIF/WEBP 뿐이고 **SVG 는 받지 않는다** (스크립트를 넣을 수 있어 XSS 가 된다).
+  내려줄 때는 판정한 Content-Type 과 `nosniff` 를 함께 단다.
+- 업로드 파일은 저장소에 넣지 않는다 (`.gitignore` 의 `upload/`).
 
 ### 세부 규칙
 

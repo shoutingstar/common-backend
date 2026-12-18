@@ -70,6 +70,17 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
+		<!-- 인증 메일 발송(SmtpEmailSender). app.mail.enabled=true 일 때만 실제 발송에 쓴다. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-starter-logging</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>

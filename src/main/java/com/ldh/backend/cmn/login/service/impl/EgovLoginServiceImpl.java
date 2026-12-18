@@ -5,7 +5,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,16 +55,17 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
     private final EmailAuthDAO emailAuthDAO;
     private final JwtProvider jwtProvider;
     private final EmailSender emailSender;
-    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
     private final SecureRandom random = new SecureRandom();
 
     public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, EmailAuthDAO emailAuthDAO,
-            JwtProvider jwtProvider, EmailSender emailSender) {
+            JwtProvider jwtProvider, EmailSender emailSender, PasswordEncoder passwordEncoder) {
         this.userDAO = userDAO;
         this.authTokenDAO = authTokenDAO;
         this.emailAuthDAO = emailAuthDAO;
         this.jwtProvider = jwtProvider;
         this.emailSender = emailSender;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override

@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS cmn_user (
     addr_detail    VARCHAR(300),
     email_vrfc_yn  CHAR(1)                  NOT NULL DEFAULT 'N',
     agree_dt       TIMESTAMP WITH TIME ZONE,
+    profl_img_path VARCHAR(300),
     use_yn         CHAR(1)                  NOT NULL DEFAULT 'Y',
     login_fail_cnt SMALLINT                 NOT NULL DEFAULT 0,
     last_login_dt  TIMESTAMP WITH TIME ZONE,
@@ -67,6 +68,7 @@ COMMENT ON COLUMN cmn_user.addr           IS '주소';
 COMMENT ON COLUMN cmn_user.addr_detail    IS '상세주소';
 COMMENT ON COLUMN cmn_user.email_vrfc_yn  IS '이메일 인증여부 (Y/N)';
 COMMENT ON COLUMN cmn_user.agree_dt       IS '필수정보 수집·이용 동의 일시';
+COMMENT ON COLUMN cmn_user.profl_img_path IS '프로필 사진 경로 (업로드 루트 기준 상대경로, 없으면 NULL)';
 COMMENT ON COLUMN cmn_user.use_yn         IS '사용여부 (Y/N)';
 COMMENT ON COLUMN cmn_user.login_fail_cnt IS '로그인 실패 횟수';
 COMMENT ON COLUMN cmn_user.last_login_dt  IS '최종 로그인 일시';

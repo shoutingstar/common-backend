@@ -2,9 +2,15 @@ package com.ldh.backend.cmn.user.service;
 
 import java.util.List;
 
-import com.ldh.backend.cmn.user.dto.UserResponse;
+import org.springframework.web.multipart.MultipartFile;
 
-/** 사용자 관리 서비스 인터페이스. 사용자 조회와 권한 부여를 담당한다. */
+import com.ldh.backend.cmn.user.dto.MyProfileResponse;
+import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
+import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
+import com.ldh.backend.cmn.user.dto.UserResponse;
+import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+
+/** 사용자 관리 서비스 인터페이스. 사용자 조회·권한 부여와 마이페이지를 담당한다. */
 public interface EgovUserService {
 
     /** 사용자 목록 (권한 부여 화면용). */
@@ -15,6 +21,21 @@ public interface EgovUserService {
 
     /** 사용자에게 권한을 부여한다. */
     UserResponse updateUserAuthority(Long userId, String authCd);
+
+    /** 마이페이지에 보여 줄 내 정보. */
+    MyProfileResponse selectMyProfile(Long userId);
+
+    /** 마이페이지에서 고친 내 정보를 저장한다. */
+    MyProfileResponse updateMyProfile(Long userId, ProfileUpdateRequest request);
+
+    /** 기존 비밀번호를 확인하고 새 비밀번호로 바꾼다. 바꾸면 기존 로그인 세션은 모두 끊긴다. */
+    void changePassword(Long userId, PasswordChangeRequest request);
+
+    /** 프로필 사진을 올린다. 쓰던 사진이 있으면 지운다. */
+    MyProfileResponse updateProfileImage(Long userId, MultipartFile file);
+
+    /** 프로필 사진을 읽는다. 없으면 null. */
+    StoredImage selectProfileImage(Long userId);
 
     /** 해당 사용자가 관리자 권한인지. */
     boolean isAdmin(Long userId);

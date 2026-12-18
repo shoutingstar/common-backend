@@ -184,16 +184,44 @@ KISA `패스워드 선택 및 이용 안내서` 기준이다. 영문·숫자·�
 `cmn_email_auth` 에 6자리 코드를 담고 10분간 유효하다. 5번 틀리면 다시 받아야 하고,
 재발송하면 이전 코드는 그 자리에서 만료된다. 이미 가입에 쓴 이메일로는 코드를 받을 수 없다.
 
-**지금은 메일을 보내지 않는다.** `app.mail.enabled` 가 기본값 `false` 라
-`LogEmailSender` 가 뜨고, 인증코드를 서버 로그에 남긴다.
+발송은 `EmailSender` 를 거치고, `app.mail.enabled` 로 구현이 갈린다.
+
+| 설정 | 뜨는 구현 | 동작 |
+| --- | --- | --- |
+| `false` (기본) | `LogEmailSender` | 메일을 보내지 않고 인증코드를 로그에 남긴다 |
+| `true` | `SmtpEmailSender` | SMTP 로 실제 발송한다 |
+
+기본값은 `false` 라 아무 설정 없이 띄우면 코드가 로그에만 찍힌다.
 
 ```
 WARN ... LogEmailSender : [개발용] 메일을 보내지 않고 인증코드를 로그에만 남긴다. email=..., code=123456
 ```
 
-실제 발송으로 바꾸려면 `spring-boot-starter-mail` 을 추가하고
-`EmailSender` 를 구현한 빈(`@ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")`)을
-만든 뒤 설정에서 `app.mail.enabled: true` 로 올린다. SMTP 계정 정보는 환경변수로 주입한다.
+#### 실제로 메일 보내기 (Gmail)
+
+계정 정보는 저장소에 두지 않는다. 환경변수로만 준다.
+
+1. 구글 계정에서 **2단계 인증**을 켠다.
+2. [앱 비밀번호](https://myaccount.google.com/apppasswords)를 발급받는다 (16자리).
+   평소 쓰는 구글 비밀번호가 아니다.
+3. 아래를 넣고 백엔드를 띄운다.
+
+```powershell
+$env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $env:MAIL_PASSWORD = "발급받은앱비밀번호"; .\mvnw.cmd spring-boot:run
+```
+
+| 환경변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `MAIL_ENABLED` | `false` | `true` 면 실제로 보낸다 |
+| `MAIL_HOST` | `smtp.gmail.com` | SMTP 서버 |
+| `MAIL_PORT` | `587` | STARTTLS 포트 |
+| `MAIL_USERNAME` | (없음) | SMTP 계정 |
+| `MAIL_PASSWORD` | (없음) | 앱 비밀번호 |
+| `MAIL_FROM` | `MAIL_USERNAME` | 보내는 사람. Gmail 은 계정과 달라지면 반송된다 |
+| `MAIL_FROM_NAME` | `공통 기반` | 보내는 사람 표시 이름 |
+
+다른 SMTP(네이버, 사내 메일 등)를 쓰려면 `MAIL_HOST` / `MAIL_PORT` 만 바꾸면 된다.
+발송에 실패하면 400 으로 돌려주고, 인증코드는 로그에 남기지 않는다.
 
 ## 아이디 찾기 · 비밀번호 재설정
 
@@ -227,6 +255,50 @@ WARN ... LogEmailSender : [개발용] 메일을 보내지 않고 인증코드를
 - 비밀번호를 바꾸면 그 계정의 Refresh 토큰을 **모두 폐기한다.** 다른 기기의 로그인이 끊긴다.
 - 쓴 인증코드는 바로 만료시킨다. 같은 코드로 두 번 재설정하거나 아이디를 두 번 찾을 수 없다.
 - 새 비밀번호에도 `PasswordPolicy` 를 그대로 적용하고, 지금 쓰는 비밀번호와 같으면 막는다.
+
+## 마이페이지
+
+로그인한 뒤 머리말의 자기 이름을 누르면 `/mypage` 로 간다.
+프로필 사진, 기본 정보, 비밀번호 변경 세 가지를 다룬다.
+
+대상은 **언제나 토큰에서 꺼낸 본인**이다. 경로나 본문으로 사용자 번호를 받지 않으므로
+남의 정보에는 닿을 수 없다. `/api/users/**` 는 관리자 전용이지만 `/api/users/me**` 만
+`WebMvcConfig` 에서 열어 두었다.
+
+### 고칠 수 있는 것
+
+| 항목 | 수정 |
+| --- | --- |
+| 이름, 휴대전화, 집전화, 주소, 상세주소 | O |
+| 프로필 사진 | O |
+| 비밀번호 | O (기존 비밀번호 확인) |
+| 아이디, 이메일, 권한, 사용여부 | X |
+
+수정 요청(`ProfileUpdateRequest`)에는 고칠 수 있는 항목만 들어 있다.
+본문에 `userId` 나 `authCd` 를 끼워 넣어도 그대로 버려진다.
+검증 규칙은 회원가입(`SignupRequest`)과 같게 맞춰 두었다.
+
+### 비밀번호 변경
+
+본인 확인은 이메일 인증이 아니라 **기존 비밀번호**로 한다. 이미 로그인한 사람이기 때문이다.
+새 비밀번호에 적용하는 규칙은 가입·재설정과 같다 (`PasswordPolicy` 한 곳).
+바꾸고 나면 그 계정의 Refresh 토큰을 **모두** 폐기하므로 쓰던 기기까지 다시 로그인해야 한다.
+
+### 프로필 사진
+
+파일은 `app.upload.root` (기본 `./upload`) 아래 `profile/` 에 두고, DB 에는 상대경로만 넣는다.
+운영에서는 `UPLOAD_ROOT` 로 영구 디스크 경로를 준다. 업로드 폴더는 `.gitignore` 에 있다.
+
+업로드는 사용자가 서버에 파일을 남기는 일이라 `ProfileImageStore` 가 다음을 지킨다.
+
+- **보내온 파일명과 Content-Type 을 믿지 않는다.** 둘 다 지어낼 수 있다.
+  실제 바이트 앞부분(시그니처)으로 형식을 판정하고, 저장할 이름은 서버가 UUID 로 짓는다.
+  그래서 `../../` 같은 경로 조작이 성립하지 않는다.
+- **JPG, PNG, GIF, WEBP 만 받는다.** SVG 는 일부러 뺐다.
+  SVG 안에는 스크립트를 넣을 수 있어 같은 출처로 내려주면 XSS 가 된다.
+- 내려줄 때 판정한 Content-Type 을 직접 달고 `X-Content-Type-Options: nosniff` 를 붙인다.
+- 2MB 까지. 서버가 받다가 끊고 400 으로 돌려준다.
+- 사진을 바꾸면 쓰던 파일을 지운다. 저장에 성공한 뒤에 지우므로 실패해도 사진이 사라지지 않는다.
 
 ## 메뉴와 권한
 
@@ -284,6 +356,11 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | GET | `/api/authorities` | 관리자 | 권한 목록 |
 | GET | `/api/authorities/{authCd}/menus` | 관리자 | 권한에 매핑된 메뉴 일련번호 |
 | PUT | `/api/authorities/{authCd}/menus` | 관리자 | 권한-메뉴 매핑 통째 교체 |
+| GET | `/api/users/me` | 로그인 | 마이페이지: 내 정보 조회 |
+| PUT | `/api/users/me` | 로그인 | 마이페이지: 내 정보 수정 |
+| PUT | `/api/users/me/password` | 로그인 | 마이페이지: 비밀번호 변경 (기존 비밀번호 확인) |
+| POST | `/api/users/me/profile-image` | 로그인 | 마이페이지: 프로필 사진 업로드 (multipart) |
+| GET | `/api/users/me/profile-image` | 로그인 | 마이페이지: 프로필 사진 조회 |
 | GET | `/api/users` | 관리자 | 사용자 목록 |
 | PUT | `/api/users/{userId}/authority` | 관리자 | 사용자에게 권한 부여 |
 | GET | `/actuator/health` | 없음 | Actuator 헬스체크 |

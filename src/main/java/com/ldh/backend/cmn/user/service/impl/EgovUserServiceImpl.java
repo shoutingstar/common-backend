@@ -3,15 +3,25 @@ package com.ldh.backend.cmn.user.service.impl;
 import java.util.List;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.authority.dao.AuthorityDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
+import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.login.dao.AuthTokenDAO;
+import com.ldh.backend.cmn.login.util.PasswordPolicy;
 import com.ldh.backend.cmn.user.dao.UserDAO;
+import com.ldh.backend.cmn.user.dto.MyProfileResponse;
+import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
+import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.user.util.ProfileImageStore;
+import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 import com.ldh.backend.cmn.user.vo.UserVO;
 
 /** 사용자 관리 비즈니스 로직. */
@@ -21,10 +31,18 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     private final UserDAO userDAO;
     private final AuthorityDAO authorityDAO;
+    // 비밀번호를 바꾸면 기존 토큰을 끊어야 해서 로그인 기능의 DAO 를 함께 쓴다.
+    private final AuthTokenDAO authTokenDAO;
+    private final PasswordEncoder passwordEncoder;
+    private final ProfileImageStore profileImageStore;
 
-    public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO) {
+    public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, AuthTokenDAO authTokenDAO,
+            PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore) {
         this.userDAO = userDAO;
         this.authorityDAO = authorityDAO;
+        this.authTokenDAO = authTokenDAO;
+        this.passwordEncoder = passwordEncoder;
+        this.profileImageStore = profileImageStore;
     }
 
     @Override
@@ -50,11 +68,86 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     }
 
     @Override
+    public MyProfileResponse selectMyProfile(Long userId) {
+        return MyProfileResponse.from(getUserOrThrow(userId));
+    }
+
+    @Override
+    @Transactional
+    public MyProfileResponse updateMyProfile(Long userId, ProfileUpdateRequest request) {
+        UserVO user = getUserOrThrow(userId);
+
+        user.setUserNm(request.userNm().trim());
+        user.setMobileNo(request.mobileNo().trim());
+        // 집전화는 선택 입력이라 비우면 NULL 로 돌려놓는다.
+        user.setTelNo(blankToNull(request.telNo()));
+        user.setZipCd(request.zipCd().trim());
+        user.setAddr(request.addr().trim());
+        user.setAddrDetail(request.addrDetail().trim());
+
+        userDAO.updateProfile(user);
+        leaveaTrace("profile updated: userId=" + userId);
+        return MyProfileResponse.from(getUserOrThrow(userId));
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(Long userId, PasswordChangeRequest request) {
+        UserVO user = getUserOrThrow(userId);
+
+        // 본인 확인. 이메일 인증 대신 기존 비밀번호를 쓴다.
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("기존 비밀번호가 올바르지 않습니다.");
+        }
+        if (!request.newPassword().equals(request.newPasswordConfirm())) {
+            throw new BadRequestException("새 비밀번호와 새 비밀번호 확인이 다릅니다.");
+        }
+        // 규칙은 가입·재설정과 같은 PasswordPolicy 한 곳에서 본다.
+        PasswordPolicy.validate(request.newPassword());
+        if (request.newPassword().toLowerCase().contains(user.getLoginId().toLowerCase())) {
+            throw new BadRequestException("비밀번호에 아이디를 넣을 수 없습니다.");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new BadRequestException("지금 쓰고 있는 비밀번호와 다른 비밀번호를 입력하세요.");
+        }
+
+        userDAO.updatePassword(userId, passwordEncoder.encode(request.newPassword()));
+        // 비밀번호가 바뀌었으니 다른 기기에 남은 로그인까지 전부 끊는다. 쓰던 기기도 다시 로그인해야 한다.
+        authTokenDAO.revokeAllByUserId(userId);
+        leaveaTrace("password changed: userId=" + userId);
+    }
+
+    @Override
+    @Transactional
+    public MyProfileResponse updateProfileImage(Long userId, MultipartFile file) {
+        UserVO user = getUserOrThrow(userId);
+        String oldPath = user.getProflImgPath();
+
+        String newPath = profileImageStore.save(userId, file);
+        userDAO.updateProfileImage(userId, newPath);
+        // 저장에 성공한 뒤에 옛 파일을 지운다. 순서를 바꾸면 실패했을 때 사진이 사라진다.
+        profileImageStore.deleteQuietly(oldPath);
+
+        leaveaTrace("profile image updated: userId=" + userId);
+        return MyProfileResponse.from(getUserOrThrow(userId));
+    }
+
+    @Override
+    public StoredImage selectProfileImage(Long userId) {
+        return profileImageStore.read(getUserOrThrow(userId).getProflImgPath());
+    }
+
+    @Override
     public boolean isAdmin(Long userId) {
         return userDAO.selectById(userId)
                 .map(UserVO::getAuthCd)
                 .filter(EgovAuthorityService.ADMIN_AUTH_CD::equals)
                 .isPresent();
+    }
+
+    /** 빈 문자열은 NULL 로 바꾼다. 선택 입력 칸을 비웠을 때 빈 문자열이 남지 않게 하려는 것이다. */
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private UserVO getUserOrThrow(Long userId) {

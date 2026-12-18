@@ -19,7 +19,7 @@
 
     <sql id="userColumns">
         user_id, login_id, user_nm, password, email, auth_cd,
-        mobile_no, tel_no, zip_cd, addr, addr_detail, email_vrfc_yn, agree_dt,
+        mobile_no, tel_no, zip_cd, addr, addr_detail, email_vrfc_yn, agree_dt, profl_img_path,
         use_yn, login_fail_cnt, last_login_dt, reg_dt, upd_dt
     </sql>
 
@@ -78,6 +78,26 @@
         UPDATE cmn_user
            SET password       = #{passwordHash},
                login_fail_cnt = 0,
+               upd_dt         = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+    </update>
+
+    <!-- 마이페이지 수정. 아이디·이메일·권한·사용여부는 일부러 빼 두었다. -->
+    <update id="updateProfile">
+        UPDATE cmn_user
+           SET user_nm     = #{userNm},
+               mobile_no   = #{mobileNo},
+               tel_no      = #{telNo},
+               zip_cd      = #{zipCd},
+               addr        = #{addr},
+               addr_detail = #{addrDetail},
+               upd_dt      = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateProfileImage">
+        UPDATE cmn_user
+           SET profl_img_path = #{proflImgPath},
                upd_dt         = CURRENT_TIMESTAMP
          WHERE user_id = #{userId}
     </update>

@@ -7,6 +7,31 @@ spring:
     init:
       encoding: UTF-8
 
+  # 인증 메일 발송용 SMTP. 계정 정보는 소스에 두지 않고 환경변수로만 받는다.
+  # Gmail 은 2단계 인증을 켠 뒤 "앱 비밀번호"를 발급받아 MAIL_PASSWORD 에 넣는다.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          # 메일 서버가 응답하지 않을 때 요청이 붙잡혀 있지 않도록 짧게 끊는다.
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+  # 프로필 사진 업로드 크기 제한. 서버가 먼저 끊어 준다.
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 4MB
+
   profiles:
     # PostgreSQL 없이 띄우려면 'h2' 로 바꾼다.
     default: local
@@ -45,6 +70,16 @@ app:
     secret: ${JWT_SECRET:}
     access-token-validity: PT30M
     refresh-token-validity: P14D
+  mail:
+    # true 로 올리면 SmtpEmailSender 가 뜨고 실제로 메일을 보낸다.
+    # false(기본)면 LogEmailSender 가 인증코드를 로그에만 남긴다.
+    enabled: ${MAIL_ENABLED:false}
+    # 보내는 사람. Gmail 은 MAIL_USERNAME 과 같아야 반송되지 않는다.
+    from: ${MAIL_FROM:}
+    from-name: ${MAIL_FROM_NAME:공통 기반}
+  upload:
+    # 프로필 사진을 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
+    root: ${UPLOAD_ROOT:./upload}
   auth:
     # https 로 서비스할 때 true 로 바꾼다.
     cookie-secure: ${AUTH_COOKIE_SECURE:false}

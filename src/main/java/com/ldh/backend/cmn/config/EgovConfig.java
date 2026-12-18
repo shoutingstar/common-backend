@@ -9,6 +9,8 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.util.PathMatcher;
 
@@ -54,6 +56,15 @@ public class EgovConfig {
         manager.setPatterns(new String[] { "*" });
         manager.setHandlers(new TraceHandler[] { defaultTraceHandler });
         return manager;
+    }
+
+    /**
+     * 비밀번호 해시. 가입·로그인·재설정·마이페이지가 모두 이 빈 하나를 쓴다.
+     * BCrypt 강도를 두 곳에서 정하면 같은 비밀번호가 다르게 저장될 수 있어 한곳으로 모았다.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
     /** EgovAbstractServiceImpl.leaveaTrace(...) 가 사용하는 빈. 이름이 'leaveaTrace' 여야 한다. */

@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### 업로드 파일 ###
+# app.upload.root 기본값(./upload). 사용자가 올린 사진이라 저장소에 넣지 않는다.
+upload/

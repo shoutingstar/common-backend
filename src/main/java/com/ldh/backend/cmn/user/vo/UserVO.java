@@ -34,6 +34,9 @@ public class UserVO implements Serializable {
     private String emailVrfcYn;
     /** 필수정보 수집·이용 동의 일시 */
     private OffsetDateTime agreeDt;
+
+    /** 프로필 사진 경로 (업로드 루트 기준 상대경로). */
+    private String proflImgPath;
     /** 사용여부 (Y/N) */
     private String useYn;
     /** 로그인 실패 횟수 */
@@ -147,6 +150,14 @@ public class UserVO implements Serializable {
 
     public void setAgreeDt(OffsetDateTime agreeDt) {
         this.agreeDt = agreeDt;
+    }
+
+    public String getProflImgPath() {
+        return proflImgPath;
+    }
+
+    public void setProflImgPath(String proflImgPath) {
+        this.proflImgPath = proflImgPath;
     }
 
     public String getUseYn() {
