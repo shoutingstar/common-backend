@@ -12,7 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
 import com.ldh.backend.cmn.login.dto.EmailSendRequest;
+import com.ldh.backend.cmn.login.dto.FindIdResponse;
 import com.ldh.backend.cmn.login.dto.IdCheckResponse;
+import com.ldh.backend.cmn.login.dto.PasswordResetRequest;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
@@ -27,6 +29,7 @@ import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.util.JwtProvider;
 import com.ldh.backend.cmn.login.service.EmailSender;
+import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
 import com.ldh.backend.cmn.login.util.PasswordPolicy;
 import com.ldh.backend.cmn.login.vo.AuthTokenVO;
 import com.ldh.backend.cmn.login.vo.EmailAuthVO;
@@ -74,31 +77,45 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
 
     @Override
     @Transactional
-    public void sendEmailCode(String email) {
-        // 이미 그 이메일로 가입한 사람이 있으면 코드를 보내지 않는다.
-        if (userDAO.countByEmail(email) > 0) {
+    public void sendEmailCode(String email, String purpose) {
+        boolean registered = userDAO.countByEmail(email) > 0;
+
+        if (EmailAuthPurpose.requiresExistingUser(purpose)) {
+            // 아이디 찾기·비밀번호 재설정은 가입한 이메일이어야 한다.
+            if (!registered) {
+                throw new NotFoundException("가입된 계정이 없는 이메일입니다.");
+            }
+        } else if (registered) {
+            // 가입은 반대로, 이미 쓰인 이메일이면 코드를 보내지 않는다.
             throw new DuplicateException("이미 가입에 사용된 이메일입니다.");
         }
-        // 이전에 보낸 코드는 못 쓰게 만료시킨다.
-        emailAuthDAO.expireByEmail(email);
+
+        // 같은 목적으로 이전에 보낸 코드는 못 쓰게 만료시킨다.
+        emailAuthDAO.expireByEmail(email, purpose);
 
         String code = String.format("%06d", random.nextInt(1_000_000));
-        emailAuthDAO.insert(new EmailAuthVO(email, code, OffsetDateTime.now().plus(EMAIL_CODE_VALIDITY)));
+        emailAuthDAO.insert(
+                new EmailAuthVO(email, purpose, code, OffsetDateTime.now().plus(EMAIL_CODE_VALIDITY)));
         emailSender.sendVerificationCode(email, code);
-        leaveaTrace("email code sent: " + email);
+        leaveaTrace("email code sent: " + purpose + " " + email);
     }
 
     @Override
     @Transactional
-    public void verifyEmailCode(String email, String code) {
-        EmailAuthVO auth = emailAuthDAO.selectLatestByEmail(email)
+    public void verifyEmailCode(String email, String code, String purpose) {
+        EmailAuthVO auth = emailAuthDAO.selectLatestByEmail(email, purpose)
                 .orElseThrow(() -> new BadRequestException("인증코드를 먼저 받으세요."));
 
-        if ("Y".equals(auth.getVrfcYn())) {
-            return; // 이미 인증을 마쳤으면 그대로 통과시킨다.
-        }
         if (auth.isExpired()) {
             throw new BadRequestException("인증코드가 만료되었습니다. 다시 받아 주세요.");
+        }
+        if ("Y".equals(auth.getVrfcYn())) {
+            // 이미 인증을 마친 건이라도 코드가 맞아야 통과시킨다.
+            // 재설정 API 가 이 메서드로 코드를 다시 확인하기 때문이다.
+            if (!auth.getVrfcCd().equals(code)) {
+                throw new BadRequestException("인증코드가 일치하지 않습니다.");
+            }
+            return;
         }
         if (auth.getTryCnt() >= EMAIL_CODE_MAX_TRY) {
             throw new BadRequestException("입력 횟수를 넘었습니다. 인증코드를 다시 받아 주세요.");
@@ -108,7 +125,50 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
             throw new BadRequestException("인증코드가 일치하지 않습니다.");
         }
         emailAuthDAO.updateVerified(auth.getEmailAuthId());
-        leaveaTrace("email verified: " + email);
+        leaveaTrace("email verified: " + purpose + " " + email);
+    }
+
+    @Override
+    @Transactional
+    public FindIdResponse findLoginId(String email, String code) {
+        verifyEmailCode(email, code, EmailAuthPurpose.FIND_ID);
+
+        UserVO user = userDAO.selectByEmail(email)
+                .orElseThrow(() -> new NotFoundException("가입된 계정이 없는 이메일입니다."));
+
+        // 찾기에 쓴 코드는 바로 못 쓰게 만든다.
+        emailAuthDAO.expireAllByEmail(email, EmailAuthPurpose.FIND_ID);
+        leaveaTrace("login id found: " + email);
+        return new FindIdResponse(user.getLoginId(), user.getRegDt());
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(PasswordResetRequest request) {
+        // 화면이 "인증했다"고 말하는 것을 믿지 않고 서버에서 코드를 다시 확인한다.
+        verifyEmailCode(request.email(), request.code(), EmailAuthPurpose.RESET_PW);
+
+        UserVO user = userDAO.selectByEmail(request.email())
+                .orElseThrow(() -> new NotFoundException("가입된 계정이 없는 이메일입니다."));
+
+        if (!request.password().equals(request.passwordConfirm())) {
+            throw new BadRequestException("비밀번호와 비밀번호 확인이 다릅니다.");
+        }
+        PasswordPolicy.validate(request.password());
+        if (request.password().toLowerCase().contains(user.getLoginId().toLowerCase())) {
+            throw new BadRequestException("비밀번호에 아이디를 넣을 수 없습니다.");
+        }
+        if (passwordEncoder.matches(request.password(), user.getPassword())) {
+            throw new BadRequestException("지금 쓰고 있는 비밀번호와 다른 비밀번호를 입력하세요.");
+        }
+
+        userDAO.updatePassword(user.getUserId(), passwordEncoder.encode(request.password()));
+
+        // 비밀번호가 바뀌었으니 기존 로그인 세션은 전부 끊는다.
+        authTokenDAO.revokeAllByUserId(user.getUserId());
+        // 같은 코드로 두 번 재설정하지 못하게 만료시킨다.
+        emailAuthDAO.expireAllByEmail(request.email(), EmailAuthPurpose.RESET_PW);
+        leaveaTrace("password reset: " + user.getLoginId());
     }
 
     @Override
@@ -128,7 +188,7 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
             throw new DuplicateException("이미 가입에 사용된 이메일입니다.");
         }
         // 이메일 소유 확인을 마치지 않으면 가입시키지 않는다.
-        if (emailAuthDAO.countVerified(request.email()) == 0) {
+        if (emailAuthDAO.countVerified(request.email(), EmailAuthPurpose.SIGNUP) == 0) {
             throw new BadRequestException("이메일 인증을 먼저 끝내 주세요.");
         }
 

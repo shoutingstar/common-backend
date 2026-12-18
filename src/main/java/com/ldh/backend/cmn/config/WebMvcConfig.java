@@ -33,6 +33,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/check-id",
                         "/api/auth/email/send",
                         "/api/auth/email/verify",
+                        "/api/auth/find-id",
+                        "/api/auth/password/reset",
                         "/api/auth/signup",
                         "/api/auth/login",
                         "/api/auth/refresh",

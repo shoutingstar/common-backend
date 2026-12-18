@@ -20,7 +20,13 @@ public interface UserDAO {
 
     int countByEmail(@Param("email") String email);
 
+    /** 이메일로 사용자를 찾는다. 가입 때 이메일 중복을 막으므로 많아야 한 건이다. */
+    Optional<UserVO> selectByEmail(@Param("email") String email);
+
     void insert(UserVO user);
+
+    /** 비밀번호를 바꾼다. 실패 횟수도 같이 0 으로 돌린다. */
+    int updatePassword(@Param("userId") Long userId, @Param("passwordHash") String passwordHash);
 
     int updateLoginSuccess(@Param("userId") Long userId);
 

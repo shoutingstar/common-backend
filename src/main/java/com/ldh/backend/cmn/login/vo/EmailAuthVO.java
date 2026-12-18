@@ -12,6 +12,8 @@ public class EmailAuthVO implements Serializable {
     private Long emailAuthId;
     /** 인증 대상 이메일 */
     private String email;
+    /** 인증 목적 (SIGNUP / FIND_ID / RESET_PW) */
+    private String purpose;
     /** 인증코드 */
     private String vrfcCd;
     /** 인증코드 만료일시 */
@@ -26,8 +28,9 @@ public class EmailAuthVO implements Serializable {
     public EmailAuthVO() {
     }
 
-    public EmailAuthVO(String email, String vrfcCd, OffsetDateTime expireDt) {
+    public EmailAuthVO(String email, String purpose, String vrfcCd, OffsetDateTime expireDt) {
         this.email = email;
+        this.purpose = purpose;
         this.vrfcCd = vrfcCd;
         this.expireDt = expireDt;
     }
@@ -46,6 +49,14 @@ public class EmailAuthVO implements Serializable {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getPurpose() {
+        return purpose;
+    }
+
+    public void setPurpose(String purpose) {
+        this.purpose = purpose;
     }
 
     public String getVrfcCd() {

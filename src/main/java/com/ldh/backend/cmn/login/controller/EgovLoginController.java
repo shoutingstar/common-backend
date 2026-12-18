@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ldh.backend.cmn.login.dto.EmailSendRequest;
+import com.ldh.backend.cmn.login.dto.FindIdRequest;
+import com.ldh.backend.cmn.login.dto.FindIdResponse;
+import com.ldh.backend.cmn.login.dto.PasswordResetRequest;
 import com.ldh.backend.cmn.login.dto.EmailVerifyRequest;
 import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
@@ -60,14 +63,27 @@ public class EgovLoginController {
     /** 이메일 인증코드 발송. */
     @PostMapping("/email/send")
     public ResponseEntity<Void> sendEmailCode(@Valid @RequestBody EmailSendRequest request) {
-        loginService.sendEmailCode(request.email());
+        loginService.sendEmailCode(request.email(), request.purposeOrDefault());
         return ResponseEntity.noContent().build();
     }
 
     /** 이메일 인증코드 확인. */
     @PostMapping("/email/verify")
     public ResponseEntity<Void> verifyEmailCode(@Valid @RequestBody EmailVerifyRequest request) {
-        loginService.verifyEmailCode(request.email(), request.code());
+        loginService.verifyEmailCode(request.email(), request.code(), request.purposeOrDefault());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 아이디 찾기. 이메일 인증을 마쳐야 한다. */
+    @PostMapping("/find-id")
+    public FindIdResponse findId(@Valid @RequestBody FindIdRequest request) {
+        return loginService.findLoginId(request.email(), request.code());
+    }
+
+    /** 비밀번호 재설정. 이메일 인증을 마쳐야 한다. */
+    @PostMapping("/password/reset")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+        loginService.resetPassword(request);
         return ResponseEntity.noContent().build();
     }
 

@@ -35,6 +35,14 @@
          WHERE user_id = #{userId}
     </select>
 
+    <select id="selectByEmail" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/>
+          FROM cmn_user
+         WHERE email = #{email}
+         ORDER BY user_id
+         LIMIT 1
+    </select>
+
     <select id="countByLoginId" resultType="int">
         SELECT COUNT(*)
           FROM cmn_user
@@ -60,6 +68,15 @@
     <update id="updateLoginSuccess">
         UPDATE cmn_user
            SET last_login_dt  = CURRENT_TIMESTAMP,
+               login_fail_cnt = 0,
+               upd_dt         = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+    </update>
+
+    <!-- 비밀번호 재설정. 실패 횟수도 0 으로 되돌린다. -->
+    <update id="updatePassword">
+        UPDATE cmn_user
+           SET password       = #{passwordHash},
                login_fail_cnt = 0,
                upd_dt         = CURRENT_TIMESTAMP
          WHERE user_id = #{userId}

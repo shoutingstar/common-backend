@@ -195,6 +195,39 @@ WARN ... LogEmailSender : [개발용] 메일을 보내지 않고 인증코드를
 `EmailSender` 를 구현한 빈(`@ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")`)을
 만든 뒤 설정에서 `app.mail.enabled: true` 로 올린다. SMTP 계정 정보는 환경변수로 주입한다.
 
+## 아이디 찾기 · 비밀번호 재설정
+
+로그인 화면 아래 `아이디 찾기` / `비밀번호 찾기` 로 들어간다. 둘 다 이메일 인증을 거친다.
+
+| 흐름 | 절차 |
+| --- | --- |
+| 아이디 찾기 | 이메일 인증 → `POST /api/auth/find-id` → 아이디를 보여 준다 |
+| 비밀번호 재설정 | 이메일 인증 → 새 비밀번호 입력 → `POST /api/auth/password/reset` |
+
+### 인증 목적 (purpose)
+
+`cmn_email_auth.purpose` 가 인증코드의 용도를 가른다. 값은 `EmailAuthPurpose` 에 있다.
+
+| 값 | 쓰는 곳 | 이메일 조건 |
+| --- | --- | --- |
+| `SIGNUP` | 회원가입 | 아직 **가입하지 않은** 이메일이어야 한다 |
+| `FIND_ID` | 아이디 찾기 | 이미 **가입한** 이메일이어야 한다 |
+| `RESET_PW` | 비밀번호 재설정 | 이미 **가입한** 이메일이어야 한다 |
+
+목적을 나눠 둔 건 가입하려고 받은 코드로 남의 비밀번호를 재설정하는 식의
+다른 용도 재사용을 막기 위해서다. 코드를 확인할 때 이메일과 목적이 **둘 다** 맞아야 통과한다.
+
+화면이 목적을 정해서 보내지만 그 값으로 권한이 생기지는 않는다.
+목적마다 이메일 조건이 서로 반대라서, 바꿔 보내면 서버에서 막힌다.
+
+### 지켜야 할 것
+
+- **찾기·재설정 API 는 화면을 믿지 않는다.** 화면이 "인증을 마쳤다"고 말해도
+  인증코드를 같이 받아 서버에서 다시 확인한다. 화면을 거치지 않고 API 만 때려도 막힌다.
+- 비밀번호를 바꾸면 그 계정의 Refresh 토큰을 **모두 폐기한다.** 다른 기기의 로그인이 끊긴다.
+- 쓴 인증코드는 바로 만료시킨다. 같은 코드로 두 번 재설정하거나 아이디를 두 번 찾을 수 없다.
+- 새 비밀번호에도 `PasswordPolicy` 를 그대로 적용하고, 지금 쓰는 비밀번호와 같으면 막는다.
+
 ## 메뉴와 권한
 
 메뉴 구조와 접근 권한을 코드가 아니라 데이터로 정한다.
@@ -230,8 +263,10 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | --- | --- | --- | --- |
 | GET | `/api/health` | 없음 | 앱 상태·시간 (연결 확인용) |
 | GET | `/api/auth/check-id?loginId=` | 없음 | 아이디 중복확인 |
-| POST | `/api/auth/email/send` | 없음 | 이메일 인증코드 발송 |
-| POST | `/api/auth/email/verify` | 없음 | 이메일 인증코드 확인 |
+| POST | `/api/auth/email/send` | 없음 | 이메일 인증코드 발송 (목적별) |
+| POST | `/api/auth/email/verify` | 없음 | 이메일 인증코드 확인 (목적별) |
+| POST | `/api/auth/find-id` | 없음 | 아이디 찾기. 이메일 인증을 마쳐야 한다 |
+| POST | `/api/auth/password/reset` | 없음 | 비밀번호 재설정. 이메일 인증을 마쳐야 한다 |
 | POST | `/api/auth/signup` | 없음 | 회원가입. 이메일 인증을 마쳐야 되고 기본 권한 `USER` 가 부여된다 |
 | POST | `/api/auth/login` | 없음 | 로그인. 토큰 2종을 httpOnly 쿠키로 내려준다 |
 | POST | `/api/auth/refresh` | Refresh 쿠키 | Access 토큰 재발급 (Refresh 토큰 회전) |

@@ -21,6 +21,7 @@ import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.exception.DuplicateException;
 import com.ldh.backend.cmn.exception.NotFoundException;
 import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
+import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.program.service.EgovProgramService;
 import com.ldh.backend.cmn.user.service.EgovUserService;
@@ -55,9 +56,9 @@ class EgovMenuServiceTest {
      */
     private UserResponse signup(String loginId, String userNm) {
         String email = loginId + "@example.com";
-        loginService.sendEmailCode(email);
-        String code = emailAuthDAO.selectLatestByEmail(email).orElseThrow().getVrfcCd();
-        loginService.verifyEmailCode(email, code);
+        loginService.sendEmailCode(email, EmailAuthPurpose.SIGNUP);
+        String code = emailAuthDAO.selectLatestByEmail(email, EmailAuthPurpose.SIGNUP).orElseThrow().getVrfcCd();
+        loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
         return loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
                 email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
     }
