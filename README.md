@@ -5,6 +5,8 @@ Spring Boot 3.5.6 / Java 17 / Maven / MyBatis / PostgreSQL 17.
 
 프론트엔드는 별도 저장소: https://github.com/shoutingstar/common-frontend
 
+지금까지 무엇을 언제 왜 만들었는지는 [docs/개발내역.md](docs/개발내역.md) 에 있다.
+
 ```
 common-backend
 ├─ src/main/java/com/ldh/backend
@@ -18,7 +20,9 @@ common-backend
 │     ├─ user/                        사용자 조회·권한 부여
 │     ├─ menu/                        메뉴 트리
 │     ├─ program/                     화면(프로그램) URL
-│     └─ authority/                   권한, 권한-메뉴 매핑
+│     ├─ authority/                   권한, 권한-메뉴 매핑
+│     ├─ schedule/                    일정관리 (개인·전사공용)
+│     └─ holiday/                     공휴일관리, 공공데이터 동기화
 ├─ src/main/resources
 │  ├─ application.yml                 공통 설정
 │  ├─ application-local.yml           PostgreSQL 프로파일 (기본)
@@ -26,10 +30,13 @@ common-backend
 │  ├─ mapper/*DAO.xml                 MyBatis SQL
 │  ├─ db/schema.sql                   테이블 정의 (기동 시 자동 적용)
 │  └─ messages/message-ldh.properties 프로젝트 메시지
-└─ db/init.sql                        PostgreSQL DB·계정 생성 스크립트
+├─ db/init.sql                        PostgreSQL DB·계정 생성 스크립트
+├─ db/migration/                      돌아가는 DB 에 적용하는 변경 스크립트
+└─ docs/개발내역.md                   무엇을 언제 왜 만들었는지
 ```
 
-기능 폴더(`health` `login` `user` `menu` `program` `authority`)는 모두 같은 구성을 따른다.
+기능 폴더(`health` `login` `user` `menu` `program` `authority` `schedule` `holiday`)는
+모두 같은 구성을 따른다.
 
 ```
 <기능명>/
