@@ -150,6 +150,19 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
   내려줄 때는 판정한 Content-Type 과 `nosniff` 를 함께 단다.
 - 업로드 파일은 저장소에 넣지 않는다 (`.gitignore` 의 `upload/`).
 
+### 비밀값을 두는 자리
+
+API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는 두 곳뿐이다.
+
+- **`backend/config/application.yml`** — `.gitignore` 에 들어 있고, Spring Boot 가
+  실행 폴더의 `config/` 를 자동으로 읽어 `application.yml` 을 덮어쓴다.
+  로컬 개발에서는 이쪽이 편하다. IntelliJ 실행 버튼으로 띄워도 그냥 먹는다.
+- **환경변수** — CI 나 서버처럼 파일을 두기 어려운 곳에서 쓴다.
+
+`src/main/resources/` 아래 파일에는 **기본값을 비워 두고 자리만 만든다**
+(`${HOLIDAY_SERVICE_KEY:}`). 거기에 실제 값을 적으면 저장소에 그대로 올라간다.
+한 번 올라간 비밀값은 지워도 커밋 기록에 남으므로, 올리기 전에 막는 것이 유일한 방법이다.
+
 ### 일정관리·공휴일 규칙
 
 전자정부 공통컴포넌트(`COMTNRESTDE` 휴일관리, `COMTNSCHDULINFO` 일정정보)를 토대로 한 설계다.

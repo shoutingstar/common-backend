@@ -11,6 +11,11 @@ public record UserResponse(
         String userNm,
         String email,
         String authCd,
+        /**
+         * 프로필 사진이 있는지. 사진 자체는 GET /api/users/me/profile-image 로 받는다.
+         * 저장 경로는 담지 않는다. 서버 폴더 구조가 밖으로 샐 이유가 없다.
+         */
+        boolean hasProfileImage,
         OffsetDateTime lastLoginDt) {
 
     public static UserResponse from(UserVO user) {
@@ -20,6 +25,7 @@ public record UserResponse(
                 user.getUserNm(),
                 user.getEmail(),
                 user.getAuthCd(),
+                user.getProflImgPath() != null && !user.getProflImgPath().isBlank(),
                 user.getLastLoginDt());
     }
 }

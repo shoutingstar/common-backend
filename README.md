@@ -367,7 +367,19 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 [공공데이터포털](https://www.data.go.kr/)의 **한국천문연구원 특일 정보** 를 쓴다.
 
 1. 공공데이터포털에 로그인해 "특일 정보" 활용신청을 하고 서비스키를 발급받는다.
-2. 환경변수로 넣고 띄운다. **서비스키는 저장소에 넣지 않는다.**
+2. 키를 넣는다. **서비스키는 저장소에 넣지 않는다.** 두 가지 방법이 있다.
+
+   **(권장) `backend/config/application.yml`** — Spring Boot 가 실행 폴더의 `config/` 를
+   자동으로 읽는다. `.gitignore` 에 들어 있어 저장소에 올라가지 않고,
+   IntelliJ 실행 버튼으로 띄워도 환경변수를 따로 넣지 않아도 된다.
+
+   ```yaml
+   app:
+     holiday:
+       service-key: 발급받은서비스키
+   ```
+
+   **환경변수** — CI 나 서버처럼 파일을 두기 어려운 곳에서 쓴다.
 
    ```powershell
    $env:HOLIDAY_SERVICE_KEY = "발급받은서비스키"; .\mvnw.cmd spring-boot:run
@@ -496,7 +508,8 @@ $env:MAIL_FROM = "보내는계정@gmail.com"
 .\mvnw.cmd spring-boot:run
 ```
 
-IntelliJ 실행 버튼으로 띄운다면 실행/디버그 구성 편집 → 환경 변수에 같은 값을 넣는다.
+IntelliJ 실행 버튼으로 띄운다면 실행/디버그 구성 편집 → 환경 변수에 같은 값을 넣거나,
+`backend/config/application.yml` 에 적는다(그 폴더는 저장소에 올라가지 않는다).
 `MAIL_FROM` 은 Gmail 에서 `MAIL_USERNAME` 과 같아야 반송되지 않는다.
 
 ### java: package ... does not exist 인데 Maven 으로는 컴파일된다
