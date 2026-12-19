@@ -472,6 +472,63 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 
 CORS 는 `cmn/config/CorsConfig.java` 에서 `app.cors.allowed-origins` (기본 `http://localhost:5173`)로 제어한다.
 
+## 자주 막히는 것
+
+### 인증 메일이 오지 않는다
+
+**기본값이 "보내지 않음"이다.** 버그가 아니다.
+
+`app.mail.enabled` 가 비어 있으면(기본) `LogEmailSender` 가 떠서 인증코드를 **로그에만** 남긴다.
+콘솔에서 `[개발용]` 으로 검색하면 코드가 있다.
+
+```
+[개발용] 메일을 보내지 않고 인증코드를 로그에만 남긴다. email=..., code=......
+```
+
+실제로 보내려면 환경변수 셋을 주고 띄운다. Gmail 은 2단계 인증을 켠 뒤
+**앱 비밀번호**를 발급받아야 한다. 계정 비밀번호로는 로그인하지 못한다.
+
+```powershell
+$env:MAIL_ENABLED = "true"
+$env:MAIL_USERNAME = "보내는계정@gmail.com"
+$env:MAIL_PASSWORD = "앱비밀번호16자리"
+$env:MAIL_FROM = "보내는계정@gmail.com"
+.\mvnw.cmd spring-boot:run
+```
+
+IntelliJ 실행 버튼으로 띄운다면 실행/디버그 구성 편집 → 환경 변수에 같은 값을 넣는다.
+`MAIL_FROM` 은 Gmail 에서 `MAIL_USERNAME` 과 같아야 반송되지 않는다.
+
+### java: package ... does not exist 인데 Maven 으로는 컴파일된다
+
+`./mvnw -o compile` 은 되는데 IntelliJ 만 빨간 줄이 뜨면 **jar 가 없는 게 아니라
+`~/.m2` 에 "받다 실패했음" 표시가 쌓인 것**이다.
+
+pom 의 전자정부 저장소(`maven.egovframe.go.kr`)가 간헐적으로 모든 경로에 HTTP 400 을 준다.
+그때 Maven 이 `*.lastUpdated` 표시를 남기는데, **그 표시가 있으면 캐시에 멀쩡히 있는 jar 도
+건너뛴다.** 그래서 Maven 오프라인(`-o`)은 통과하고 IntelliJ 만 깨지는 모양이 된다.
+
+표시만 지우면 된다. jar 를 다시 받을 필요도, 오프라인 모드를 켤 필요도 없다.
+
+```powershell
+Get-ChildItem "$env:USERPROFILE\.m2\repository" -Recurse -Filter *.lastUpdated | Remove-Item -Force
+```
+
+지운 뒤 IntelliJ Maven 도구창에서 **새로고침(Reload All Maven Projects)** 을 누른다.
+
+표시를 다시 쌓는 주범은 IntelliJ 의 소스 자동 내려받기다. 저장소가 막힌 동안에는 꺼 둔다.
+**Settings → Build, Execution, Deployment → Build Tools → Maven → Importing →
+`Automatically download Sources` 해제.**
+
+전자정부 산출물은 Maven Central 에 없어서 이 저장소를 pom 에서 뺄 수 없다.
+이미 받아 둔 것으로는 빌드가 되지만, **새 전자정부 의존성이 필요한데 서버가 막혀 있으면
+살아날 때까지 기다리는 수밖에 없다.**
+
+### 기동할 때 JWT 경고가 뜬다
+
+`JWT_SECRET` 이 비어 있으면 기동할 때마다 임의 키를 만든다. 재기동하면 기존 로그인이 전부 끊긴다.
+개발 중에는 그대로 둬도 되지만, 로그인을 유지하고 싶으면 환경변수로 넣는다.
+
 ## IntelliJ 설정
 
 1. `File > Open` 에서 이 저장소 폴더를 연다.
