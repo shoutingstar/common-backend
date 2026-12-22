@@ -3,6 +3,8 @@ package com.ldh.backend.cmn.user.vo;
 import java.io.Serializable;
 import java.time.OffsetDateTime;
 
+import com.ldh.backend.cmn.user.util.AccountStatusCode;
+
 /** cmn_user 테이블에 대응하는 VO. */
 public class UserVO implements Serializable {
 
@@ -45,6 +47,21 @@ public class UserVO implements Serializable {
     private String proflImgPath;
     /** 사용여부 (Y/N) */
     private String useYn;
+
+    /** 권한명. cmn_authority 를 조인해 읽기만 한다. */
+    private String authNm;
+
+    /** 직위 일련번호. 지정하지 않았으면 null */
+    private Long jbpsId;
+
+    /** 직위명. cmn_jbps 를 조인해 읽기만 한다. */
+    private String jbpsNm;
+
+    /** 계정상태코드 (AccountStatusCode) */
+    private String acntSttsCd;
+
+    /** 계정상태 변경일시. 바뀐 적이 없으면 null */
+    private OffsetDateTime sttsChgDt;
     /** 로그인 실패 횟수 */
     private int loginFailCnt;
     /** 최종 로그인 일시 */
@@ -206,9 +223,49 @@ public class UserVO implements Serializable {
         this.updDt = updDt;
     }
 
-    /** 사용 중인 계정인지. */
+    /** 로그인할 수 있는 계정인지. 계정상태가 정상일 때만 그렇다. */
     public boolean isActive() {
-        return "Y".equals(useYn);
+        return AccountStatusCode.NORMAL.equals(acntSttsCd);
+    }
+
+    public String getAuthNm() {
+        return authNm;
+    }
+
+    public void setAuthNm(String authNm) {
+        this.authNm = authNm;
+    }
+
+    public Long getJbpsId() {
+        return jbpsId;
+    }
+
+    public void setJbpsId(Long jbpsId) {
+        this.jbpsId = jbpsId;
+    }
+
+    public String getJbpsNm() {
+        return jbpsNm;
+    }
+
+    public void setJbpsNm(String jbpsNm) {
+        this.jbpsNm = jbpsNm;
+    }
+
+    public String getAcntSttsCd() {
+        return acntSttsCd;
+    }
+
+    public void setAcntSttsCd(String acntSttsCd) {
+        this.acntSttsCd = acntSttsCd;
+    }
+
+    public OffsetDateTime getSttsChgDt() {
+        return sttsChgDt;
+    }
+
+    public void setSttsChgDt(OffsetDateTime sttsChgDt) {
+        this.sttsChgDt = sttsChgDt;
     }
 
     public Long getDeptId() {

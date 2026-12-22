@@ -30,7 +30,8 @@ public interface UserDAO {
 
     int updateLoginSuccess(@Param("userId") Long userId);
 
-    int updateLoginFail(@Param("userId") Long userId);
+    /** 실패 횟수를 올린다. maxFail 번째면 계정을 잠근다. 정상이 아닌 계정은 건드리지 않는다. */
+    int updateLoginFail(@Param("userId") Long userId, @Param("maxFail") int maxFail);
 
     /** 마이페이지에서 고친 내 정보를 저장한다. 아이디·이메일·권한은 건드리지 않는다. */
     int updateProfile(UserVO user);
@@ -41,9 +42,24 @@ public interface UserDAO {
     /** 사용자 목록 (권한 부여 화면용). */
     List<UserVO> selectAll();
 
-    /** 사용자에게 권한을 부여한다. */
-/** 관리자가 사용자의 부서를 지정한다. deptId 가 null 이면 부서 미지정으로 되돌린다. */
+    /** 계정 관리 화면 목록. 조건이 null 이면 가리지 않는다. */
+    List<UserVO> selectAccountList(@Param("authCd") String authCd,
+            @Param("acntSttsCd") String acntSttsCd,
+            @Param("loginIdPattern") String loginIdPattern,
+            @Param("offset") int offset, @Param("limit") int limit);
+
+    long countAccountList(@Param("authCd") String authCd,
+            @Param("acntSttsCd") String acntSttsCd,
+            @Param("loginIdPattern") String loginIdPattern);
+
+    /** 권한·직위·부서·계정상태를 한 번에 바꾼다. 상태변경일시는 상태가 실제로 바뀔 때만 찍는다. */
+    int updateAccount(@Param("userId") Long userId, @Param("authCd") String authCd,
+            @Param("jbpsId") Long jbpsId, @Param("deptId") Long deptId,
+            @Param("acntSttsCd") String acntSttsCd);
+
+    /** 관리자가 사용자의 부서를 지정한다. deptId 가 null 이면 부서 미지정으로 되돌린다. */
     int updateDept(@Param("userId") Long userId, @Param("deptId") Long deptId);
 
-        int updateAuthority(@Param("userId") Long userId, @Param("authCd") String authCd);
+    /** 사용자에게 권한을 부여한다. */
+    int updateAuthority(@Param("userId") Long userId, @Param("authCd") String authCd);
 }

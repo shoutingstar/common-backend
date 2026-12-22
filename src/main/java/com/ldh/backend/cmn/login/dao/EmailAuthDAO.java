@@ -21,6 +21,10 @@ public interface EmailAuthDAO {
     /** 해당 이메일·목적의 가장 최근 인증 건. */
     Optional<EmailAuthVO> selectLatestByEmail(@Param("email") String email, @Param("purpose") String purpose);
 
+    /** 위와 같지만 행을 잠근다. 코드를 확인하고 시도 횟수를 올리는 동안 다른 요청을 기다리게 한다. */
+    Optional<EmailAuthVO> selectLatestByEmailForUpdate(@Param("email") String email,
+            @Param("purpose") String purpose);
+
     /** 인증 성공 처리. */
     int updateVerified(@Param("emailAuthId") Long emailAuthId);
 

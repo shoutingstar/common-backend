@@ -13,14 +13,20 @@ import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.dept.dao.DeptDAO;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.jbps.dao.JbpsDAO;
 import com.ldh.backend.cmn.login.dao.AuthTokenDAO;
 import com.ldh.backend.cmn.login.util.PasswordPolicy;
 import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
 import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
+import com.ldh.backend.cmn.user.dto.UserAccountPageResponse;
+import com.ldh.backend.cmn.user.dto.UserAccountRequest;
+import com.ldh.backend.cmn.user.dto.UserAccountResponse;
+import com.ldh.backend.cmn.user.dto.UserAccountSearchRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.util.ProfileImageStore;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 import com.ldh.backend.cmn.user.vo.UserVO;
@@ -33,17 +39,19 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     private final UserDAO userDAO;
     private final AuthorityDAO authorityDAO;
     private final DeptDAO deptDAO;
+    private final JbpsDAO jbpsDAO;
     // 비밀번호를 바꾸면 기존 토큰을 끊어야 해서 로그인 기능의 DAO 를 함께 쓴다.
     private final AuthTokenDAO authTokenDAO;
     private final PasswordEncoder passwordEncoder;
     private final ProfileImageStore profileImageStore;
 
     public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, DeptDAO deptDAO,
-            AuthTokenDAO authTokenDAO,
+            JbpsDAO jbpsDAO, AuthTokenDAO authTokenDAO,
             PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore) {
         this.userDAO = userDAO;
         this.authorityDAO = authorityDAO;
         this.deptDAO = deptDAO;
+        this.jbpsDAO = jbpsDAO;
         this.authTokenDAO = authTokenDAO;
         this.passwordEncoder = passwordEncoder;
         this.profileImageStore = profileImageStore;
@@ -143,7 +151,9 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     @Override
     public boolean isAdmin(Long userId) {
+        // 정지된 관리자가 남은 Access 토큰으로 관리 API 를 계속 쓰지 못하게 상태도 함께 본다.
         return userDAO.selectById(userId)
+                .filter(UserVO::isActive)
                 .map(UserVO::getAuthCd)
                 .filter(EgovAuthorityService.ADMIN_AUTH_CD::equals)
                 .isPresent();
@@ -154,7 +164,55 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-@Override
+    @Override
+    public UserAccountPageResponse selectAccountList(UserAccountSearchRequest search) {
+        int page = search.pageOrFirst();
+        int size = search.sizeOrDefault();
+        long totalCount = userDAO.countAccountList(
+                search.authCdOrNull(), search.acntSttsCdOrNull(), search.loginIdPatternOrNull());
+        List<UserAccountResponse> content = userDAO.selectAccountList(
+                search.authCdOrNull(), search.acntSttsCdOrNull(), search.loginIdPatternOrNull(),
+                Math.multiplyExact(page - 1, size), size)
+                .stream().map(UserAccountResponse::from).toList();
+        return UserAccountPageResponse.of(content, page, size, totalCount);
+    }
+
+    @Override
+    @Transactional
+    public UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request) {
+        UserVO user = getUserOrThrow(userId);
+
+        if (!AccountStatusCode.isValid(request.acntSttsCd())) {
+            throw new BadRequestException("계정상태가 올바르지 않습니다.");
+        }
+        // 스스로 권한을 내리거나 계정을 막으면 되돌려 줄 관리자가 없을 수 있다.
+        if (userId.equals(adminUserId)
+                && (!request.authCd().equals(user.getAuthCd())
+                        || !request.acntSttsCd().equals(user.getAcntSttsCd()))) {
+            throw new BadRequestException("본인의 계정권한과 계정상태는 바꿀 수 없습니다.");
+        }
+        if (authorityDAO.countByCd(request.authCd()) == 0) {
+            throw new NotFoundException("권한을 찾을 수 없습니다. (authCd=" + request.authCd() + ")");
+        }
+        if (request.jbpsId() != null && jbpsDAO.selectById(request.jbpsId()).isEmpty()) {
+            throw new NotFoundException("직위를 찾을 수 없습니다. (jbpsId=" + request.jbpsId() + ")");
+        }
+        if (request.deptId() != null && deptDAO.selectById(request.deptId()).isEmpty()) {
+            throw new NotFoundException("부서를 찾을 수 없습니다. (deptId=" + request.deptId() + ")");
+        }
+
+        userDAO.updateAccount(userId, request.authCd(), request.jbpsId(), request.deptId(),
+                request.acntSttsCd());
+        if (!AccountStatusCode.NORMAL.equals(request.acntSttsCd())) {
+            // 막은 계정이 남은 Refresh 토큰으로 계속 들어오지 못하게 한다.
+            authTokenDAO.revokeAllByUserId(userId);
+        }
+        leaveaTrace("user account updated: userId=" + userId + ", authCd=" + request.authCd()
+                + ", acntSttsCd=" + request.acntSttsCd() + ", by=" + adminUserId);
+        return UserAccountResponse.from(getUserOrThrow(userId));
+    }
+
+    @Override
     @Transactional
     public UserResponse updateUserDept(Long userId, Long deptId) {
         getUserOrThrow(userId);
@@ -167,7 +225,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         return UserResponse.from(getUserOrThrow(userId));
     }
 
-        private UserVO getUserOrThrow(Long userId) {
+    private UserVO getUserOrThrow(Long userId) {
         return userDAO.selectById(userId)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
     }

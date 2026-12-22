@@ -29,7 +29,7 @@ class SchemaCommentTest {
     @ParameterizedTest
     @ValueSource(strings = { "CMN_USER", "CMN_AUTH_TOKEN", "CMN_EMAIL_AUTH", "CMN_AUTHORITY",
             "CMN_PROGRAM", "CMN_MENU", "CMN_MENU_AUTHORITY", "CMN_HOLIDAY", "CMN_SCHEDULE",
-            "CMN_DEPT", "CMN_ACCESS_HIST" })
+            "CMN_DEPT", "CMN_JBPS", "CMN_ACCESS_HIST" })
     void everyColumnHasKoreanComment(String tableName) {
         List<Map<String, Object>> columns = jdbcTemplate.queryForList(
                 "SELECT column_name, remarks FROM information_schema.columns "

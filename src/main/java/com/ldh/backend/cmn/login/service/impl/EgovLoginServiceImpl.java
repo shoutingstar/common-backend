@@ -35,6 +35,7 @@ import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
 import com.ldh.backend.cmn.login.util.PasswordPolicy;
 import com.ldh.backend.cmn.login.vo.AuthTokenVO;
 import com.ldh.backend.cmn.login.vo.EmailAuthVO;
+import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.vo.UserVO;
 
 import io.jsonwebtoken.Claims;
@@ -106,23 +107,23 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         leaveaTrace("email code sent: " + purpose + " " + email);
     }
 
+    /**
+     * 틀리면 예외를 던지지만 그때 올린 시도 횟수는 남아야 한다.
+     * 그냥 두면 예외와 함께 되돌아가서 6자리 코드를 끝없이 찍어 볼 수 있다. 그래서 noRollbackFor 를 준다.
+     * 이 메서드를 안에서 부르는 findLoginId·resetPassword 에도 같은 설정이 있어야 한다.
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = BadRequestException.class)
     public void verifyEmailCode(String email, String code, String purpose) {
-        EmailAuthVO auth = emailAuthDAO.selectLatestByEmail(email, purpose)
+        // 행을 잠그고 읽는다. 그냥 읽으면 동시에 보낸 요청이 모두 "아직 0번" 을 보고 제한을 빠져나간다.
+        EmailAuthVO auth = emailAuthDAO.selectLatestByEmailForUpdate(email, purpose)
                 .orElseThrow(() -> new BadRequestException("인증코드를 먼저 받으세요."));
 
         if (auth.isExpired()) {
             throw new BadRequestException("인증코드가 만료되었습니다. 다시 받아 주세요.");
         }
-        if ("Y".equals(auth.getVrfcYn())) {
-            // 이미 인증을 마친 건이라도 코드가 맞아야 통과시킨다.
-            // 재설정 API 가 이 메서드로 코드를 다시 확인하기 때문이다.
-            if (!auth.getVrfcCd().equals(code)) {
-                throw new BadRequestException("인증코드가 일치하지 않습니다.");
-            }
-            return;
-        }
+        // 이미 인증을 마친 건도 횟수를 세고 코드를 확인한다.
+        // 재설정 API 가 이 메서드로 코드를 다시 확인하므로, 여기서 빼 주면 그쪽으로 찍어 볼 수 있다.
         if (auth.getTryCnt() >= EMAIL_CODE_MAX_TRY) {
             throw new BadRequestException("입력 횟수를 넘었습니다. 인증코드를 다시 받아 주세요.");
         }
@@ -130,12 +131,15 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
             emailAuthDAO.updateTryCnt(auth.getEmailAuthId());
             throw new BadRequestException("인증코드가 일치하지 않습니다.");
         }
+        if ("Y".equals(auth.getVrfcYn())) {
+            return;
+        }
         emailAuthDAO.updateVerified(auth.getEmailAuthId());
         leaveaTrace("email verified: " + purpose + " " + email);
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = BadRequestException.class)
     public FindIdResponse findLoginId(String email, String code) {
         verifyEmailCode(email, code, EmailAuthPurpose.FIND_ID);
 
@@ -148,8 +152,9 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         return new FindIdResponse(user.getLoginId(), user.getRegDt());
     }
 
+    /** BadRequestException 에도 커밋된다. 거절하는 검사는 모두 비밀번호를 바꾸기 전에 끝낸다. */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = BadRequestException.class)
     public void resetPassword(PasswordResetRequest request) {
         // 화면이 "인증했다"고 말하는 것을 믿지 않고 서버에서 코드를 다시 확인한다.
         verifyEmailCode(request.email(), request.code(), EmailAuthPurpose.RESET_PW);
@@ -217,8 +222,12 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         return UserResponse.from(getUserOrThrow(user.getUserId()));
     }
 
+    /**
+     * 비밀번호가 틀리면 예외를 던지지만 그때 올린 실패 횟수는 남아야 한다.
+     * 그냥 두면 예외와 함께 되돌아가서 몇 번을 틀려도 잠기지 않는다. 그래서 noRollbackFor 를 준다.
+     */
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = UnauthorizedException.class)
     public LoginResult login(LoginRequest request, String accessIp) {
         // 접속 이력은 성공·실패를 모두 남긴다.
         // 실패 기록은 accessHistService 가 따로 떼어 낸 트랜잭션에 적는다.
@@ -231,10 +240,16 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            userDAO.updateLoginFail(user.getUserId());
+            userDAO.updateLoginFail(user.getUserId(), AccountStatusCode.MAX_LOGIN_FAIL);
             recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_WRONG_PASSWORD, accessIp);
             leaveaTrace("login failed: loginId=" + request.loginId());
             throw new UnauthorizedException("아이디 또는 비밀번호가 올바르지 않습니다.");
+        }
+        // 상태는 비밀번호가 맞을 때만 알려 준다. 모르는 사람에게 계정 상태를 흘리지 않기 위해서다.
+        if (AccountStatusCode.LOCKED.equals(user.getAcntSttsCd())) {
+            recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_LOCKED_USER, accessIp);
+            leaveaTrace("login blocked(locked): loginId=" + request.loginId());
+            throw new UnauthorizedException("비밀번호를 여러 번 틀려 잠긴 계정입니다. 관리자에게 문의하세요.");
         }
         if (!user.isActive()) {
             recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_INACTIVE_USER, accessIp);

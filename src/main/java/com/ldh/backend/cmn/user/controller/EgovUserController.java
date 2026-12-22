@@ -1,6 +1,7 @@
 package com.ldh.backend.cmn.user.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -21,10 +22,15 @@ import com.ldh.backend.cmn.interceptor.AuthInterceptor;
 import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
 import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
+import com.ldh.backend.cmn.user.dto.UserAccountPageResponse;
+import com.ldh.backend.cmn.user.dto.UserAccountRequest;
+import com.ldh.backend.cmn.user.dto.UserAccountResponse;
+import com.ldh.backend.cmn.user.dto.UserAccountSearchRequest;
 import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserDeptRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 
 import jakarta.validation.Valid;
@@ -49,6 +55,33 @@ public class EgovUserController {
     @GetMapping
     public List<UserResponse> users() {
         return userService.selectUserList();
+    }
+
+    /** 사용자 계정 관리: 조건에 맞는 목록 한 쪽. */
+    @GetMapping("/accounts")
+    public UserAccountPageResponse accounts(
+            @RequestParam(required = false) String authCd,
+            @RequestParam(required = false) String acntSttsCd,
+            @RequestParam(required = false) String loginId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return userService.selectAccountList(
+                new UserAccountSearchRequest(authCd, acntSttsCd, loginId, page, size));
+    }
+
+    /** 사용자 계정 관리: 고를 수 있는 계정상태 (코드 → 한글명). */
+    @GetMapping("/accounts/status-codes")
+    public Map<String, String> accountStatusCodes() {
+        return AccountStatusCode.codes();
+    }
+
+    /** 사용자 계정 관리: 권한·직위·부서·계정상태 수정. */
+    @PutMapping("/{userId}/account")
+    public UserAccountResponse updateAccount(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long adminUserId,
+            @PathVariable Long userId,
+            @Valid @RequestBody UserAccountRequest request) {
+        return userService.updateAccount(adminUserId, userId, request);
     }
 
     /** 마이페이지: 내 정보 조회. */

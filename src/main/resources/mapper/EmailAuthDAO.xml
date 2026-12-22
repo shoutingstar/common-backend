@@ -22,6 +22,16 @@
          LIMIT 1
     </select>
 
+    <select id="selectLatestByEmailForUpdate" resultType="EmailAuthVO">
+        SELECT <include refid="emailAuthColumns"/>
+          FROM cmn_email_auth
+         WHERE email = #{email}
+           AND purpose = #{purpose}
+         ORDER BY email_auth_id DESC
+         LIMIT 1
+           FOR UPDATE
+    </select>
+
     <update id="updateVerified">
         UPDATE cmn_email_auth
            SET vrfc_yn = 'Y'

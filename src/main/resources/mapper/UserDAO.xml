@@ -12,6 +12,11 @@
         <result property="authCd"       column="auth_cd"/>
         <result property="deptId"       column="dept_id"/>
         <result property="deptNm"       column="dept_nm"/>
+        <result property="authNm"       column="auth_nm"/>
+        <result property="jbpsId"       column="jbps_id"/>
+        <result property="jbpsNm"       column="jbps_nm"/>
+        <result property="acntSttsCd"   column="acnt_stts_cd"/>
+        <result property="sttsChgDt"    column="stts_chg_dt"/>
         <result property="useYn"        column="use_yn"/>
         <result property="loginFailCnt" column="login_fail_cnt"/>
         <result property="lastLoginDt"  column="last_login_dt"/>
@@ -23,13 +28,16 @@
         u.user_id, u.login_id, u.user_nm, u.password, u.email, u.auth_cd, u.dept_id,
         u.mobile_no, u.tel_no, u.zip_cd, u.addr, u.addr_detail, u.email_vrfc_yn, u.agree_dt,
         u.profl_img_path, u.use_yn, u.login_fail_cnt, u.last_login_dt, u.reg_dt, u.upd_dt,
-        d.dept_nm
+        u.jbps_id, u.acnt_stts_cd, u.stts_chg_dt,
+        d.dept_nm, j.jbps_nm, a.auth_nm
     </sql>
 
-    <!-- 부서명은 cmn_user 에 없다. 부서가 없는 사용자도 빠지지 않게 LEFT JOIN 으로 붙인다. -->
+    <!-- 부서명·직위명·권한명은 cmn_user 에 없다. 비어 있는 사용자도 빠지지 않게 LEFT JOIN 으로 붙인다. -->
     <sql id="userFrom">
         FROM cmn_user u
         LEFT JOIN cmn_dept d ON d.dept_id = u.dept_id
+        LEFT JOIN cmn_jbps j ON j.jbps_id = u.jbps_id
+        LEFT JOIN cmn_authority a ON a.auth_cd = u.auth_cd
     </sql>
 
     <select id="selectByLoginId" resultMap="userResultMap">
@@ -111,9 +119,54 @@
          WHERE user_id = #{userId}
     </update>
 
+    <!--
+        세고 잠그는 일을 한 문장에서 한다. 읽고 나서 따로 쓰면 동시에 시도할 때 횟수를 놓친다.
+        SET 오른쪽의 컬럼은 모두 바꾸기 전 값이다.
+        이미 잠기거나 정지된 계정은 WHERE 에서 빠져 상태변경일시가 밀리지 않는다.
+    -->
     <update id="updateLoginFail">
         UPDATE cmn_user
            SET login_fail_cnt = login_fail_cnt + 1,
+               acnt_stts_cd   = CASE WHEN login_fail_cnt + 1 >= #{maxFail} THEN '02' ELSE acnt_stts_cd END,
+               use_yn         = CASE WHEN login_fail_cnt + 1 >= #{maxFail} THEN 'N' ELSE use_yn END,
+               stts_chg_dt    = CASE WHEN login_fail_cnt + 1 >= #{maxFail} THEN CURRENT_TIMESTAMP ELSE stts_chg_dt END,
+               upd_dt         = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+           AND acnt_stts_cd = '01'
+    </update>
+
+    <sql id="accountWhere">
+        <where>
+            <if test="authCd != null">AND u.auth_cd = #{authCd}</if>
+            <if test="acntSttsCd != null">AND u.acnt_stts_cd = #{acntSttsCd}</if>
+            <if test="loginIdPattern != null">AND LOWER(u.login_id) LIKE #{loginIdPattern} ESCAPE '!'</if>
+        </where>
+    </sql>
+
+    <select id="selectAccountList" resultMap="userResultMap">
+        SELECT <include refid="userColumns"/>
+        <include refid="userFrom"/>
+        <include refid="accountWhere"/>
+         ORDER BY u.user_id
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAccountList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_user u
+        <include refid="accountWhere"/>
+    </select>
+
+    <!-- 상태를 정상으로 되돌리면 실패 횟수도 0 으로 돌린다. 안 그러면 한 번만 틀려도 다시 잠긴다. -->
+    <update id="updateAccount">
+        UPDATE cmn_user
+           SET auth_cd        = #{authCd},
+               jbps_id        = #{jbpsId},
+               dept_id        = #{deptId},
+               login_fail_cnt = CASE WHEN acnt_stts_cd &lt;&gt; '01' AND #{acntSttsCd} = '01' THEN 0 ELSE login_fail_cnt END,
+               stts_chg_dt    = CASE WHEN acnt_stts_cd &lt;&gt; #{acntSttsCd} THEN CURRENT_TIMESTAMP ELSE stts_chg_dt END,
+               use_yn         = CASE WHEN #{acntSttsCd} = '01' THEN 'Y' ELSE 'N' END,
+               acnt_stts_cd   = #{acntSttsCd},
                upd_dt         = CURRENT_TIMESTAMP
          WHERE user_id = #{userId}
     </update>

@@ -18,7 +18,9 @@ public final class AccessHistCode {
     public static final String FAIL_NO_SUCH_ID = "존재하지 않는 아이디";
     /** 실패사유 - 비밀번호가 틀렸다 */
     public static final String FAIL_WRONG_PASSWORD = "비밀번호 불일치";
-    /** 실패사유 - 사용 중지된 계정이다 */
+    /** 실패사유 - 비밀번호를 여러 번 틀려 잠긴 계정이다 */
+    public static final String FAIL_LOCKED_USER = "잠긴 계정";
+    /** 실패사유 - 정지된 계정이다 */
     public static final String FAIL_INACTIVE_USER = "사용할 수 없는 계정";
 
     /** cmn_access_hist.fail_rsn 이 VARCHAR(200) 이다. */

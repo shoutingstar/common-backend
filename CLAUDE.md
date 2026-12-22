@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_access_hist` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist` |
 
 ## 1. 기본 개발 원칙
 
@@ -61,13 +61,14 @@ backend/
 | --- | --- | --- |
 | `cmn/health/` | 상태 확인 | `/api/health` |
 | `cmn/login/` | 회원가입, 로그인, 아이디 찾기, 비밀번호 재설정, 토큰 재발급, 로그아웃 | `/api/auth/**` |
-| `cmn/user/` | 사용자 조회, 권한 부여, 관리자 여부 판정, 마이페이지(내 정보·비밀번호·프로필 사진) | `/api/users/**`, `/api/auth/me` |
+| `cmn/user/` | 사용자 조회, 계정 관리(권한·직위·부서·계정상태), 관리자 여부 판정, 마이페이지(내 정보·비밀번호·프로필 사진) | `/api/users/**`, `/api/auth/me` |
 | `cmn/menu/` | 메뉴 트리 관리 | `/api/menus/**` |
 | `cmn/program/` | 프로그램(화면 URL) 관리 | `/api/programs/**` |
 | `cmn/authority/` | 권한 목록, 권한-메뉴 매핑 | `/api/authorities/**` |
 | `cmn/schedule/` | 일정관리 (개인일정 / 전사공용일정) | `/api/schedules/**` |
 | `cmn/holiday/` | 공휴일관리 (법정·임시·회사지정), 공공데이터 동기화 | `/api/holidays/**` |
 | `cmn/dept/` | 부서관리 (등록·수정·삭제) | `/api/depts/**` |
+| `cmn/jbps/` | 직위관리 (등록·수정·삭제) | `/api/jbps/**` |
 | `cmn/accesshist/` | 사용자 접속 이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
@@ -86,6 +87,7 @@ backend/
 | `cmn/schedule/dao/ScheduleDAO.java` | `cmn_schedule` | `resources/mapper/ScheduleDAO.xml` |
 | `cmn/holiday/dao/HolidayDAO.java` | `cmn_holiday` | `resources/mapper/HolidayDAO.xml` |
 | `cmn/dept/dao/DeptDAO.java` | `cmn_dept` | `resources/mapper/DeptDAO.xml` |
+| `cmn/jbps/dao/JbpsDAO.java` | `cmn_jbps` | `resources/mapper/JbpsDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 
 XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
@@ -137,6 +139,12 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 - **아이디 찾기·비밀번호 재설정은 화면의 "인증했다"를 믿지 않는다.**
   인증코드를 함께 받아 서버에서 다시 확인한다. 화면을 거치지 않고 API 만 호출해도 막힌다.
 - 비밀번호를 바꾸면 그 계정의 Refresh 토큰을 모두 폐기하고, 쓴 인증코드를 만료시킨다.
+
+- **인증코드 확인은 틀린 횟수가 반드시 남아야 한다.** `verifyEmailCode` 와 그것을 부르는
+  `findLoginId`·`resetPassword` 의 `noRollbackFor = BadRequestException.class` 를 지우지 않는다.
+  예외와 함께 횟수가 되돌아가면 6자리 코드를 끝없이 찍어 볼 수 있다.
+  대신 이 메서드들에서는 거절하는 검사를 **모두 데이터를 바꾸기 전에** 끝낸다.
+- 인증코드는 `selectLatestByEmailForUpdate` 로 행을 잠그고 확인한다. 동시에 보낸 요청이 제한을 빠져나가지 못하게 한다.
 
 ### 마이페이지 규칙
 
@@ -236,6 +244,21 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   쓰지 않게 된 부서는 `use_yn` 을 `N` 으로 둔다.
 - 사용자의 부서 지정은 `PUT /api/users/{userId}/dept` 다. `deptId` 를 `null` 로 보내면
   부서 미지정으로 되돌린다. 비우는 것은 허용하고, 값을 줬다면 있는 부서여야 한다.
+
+### 사용자 계정·직위 규칙
+
+- 계정상태는 `cmn_user.acnt_stts_cd` 하나로 판단한다 (`01` 정상, `02` 잠금, `03` 정지).
+  코드값은 `cmn/user/util/AccountStatusCode.java` 한 곳에만 둔다.
+  `use_yn` 은 상태를 바꿀 때 함께 맞출 뿐이고, **로그인 판단에는 쓰지 않는다.**
+- **`login()` 의 `noRollbackFor = UnauthorizedException.class` 를 지우지 않는다.**
+  비밀번호가 틀리면 예외를 던지는데, 이게 없으면 올린 실패 횟수까지 되돌아가서 몇 번을 틀려도 잠기지 않는다.
+- 실패 횟수 증가와 잠금은 `updateLoginFail` 한 문장에서 한다. 읽고 나서 따로 쓰면 동시에 시도할 때 횟수를 놓친다.
+- 잠금·정지 여부는 **비밀번호가 맞을 때만** 알려 준다. 틀렸을 때는 늘 같은 문구를 준다.
+- 상태변경일시(`stts_chg_dt`)는 상태가 실제로 바뀔 때만 찍는다. 직위만 고쳤는데 날짜가 밀리면 안 된다.
+- 잠금·정지로 바꾸면 Refresh 토큰을 모두 폐기한다. `isAdmin` 도 정상 계정일 때만 참이다.
+- **본인의 권한과 계정상태는 바꾸지 못한다.** 되돌려 줄 관리자가 없을 수 있다.
+- 아이디 검색은 `LIKE` 특수문자(`%`, `_`)를 `!` 로 이스케이프한다. 아이디에 `_` 가 흔하다.
+- 직위 규칙은 부서와 같다. 쓰는 사용자가 남은 직위는 지우지 못하고, `use_yn` 을 `N` 으로 둔다.
 
 ### 세부 규칙
 
