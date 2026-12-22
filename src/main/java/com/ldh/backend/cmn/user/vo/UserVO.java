@@ -20,6 +20,12 @@ public class UserVO implements Serializable {
     private String email;
     /** 권한 코드 */
     private String authCd;
+
+    /** 소속 부서 일련번호 (미지정이면 null) */
+    private Long deptId;
+
+    /** 소속 부서명. cmn_dept 를 조인해 읽기만 한다. cmn_user 에는 없는 칸이다. */
+    private String deptNm;
     /** 휴대전화번호 */
     private String mobileNo;
     /** 집전화번호 */
@@ -203,5 +209,21 @@ public class UserVO implements Serializable {
     /** 사용 중인 계정인지. */
     public boolean isActive() {
         return "Y".equals(useYn);
+    }
+
+    public Long getDeptId() {
+        return deptId;
+    }
+
+    public void setDeptId(Long deptId) {
+        this.deptId = deptId;
+    }
+
+    public String getDeptNm() {
+        return deptNm;
+    }
+
+    public void setDeptNm(String deptNm) {
+        this.deptNm = deptNm;
     }
 }

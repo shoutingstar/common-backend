@@ -24,6 +24,9 @@ public class CorsConfig implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
+                // 엑셀 다운로드에서 파일명을 읽으려면 이 헤더가 보여야 한다.
+                // CORS 는 기본으로 응답 헤더를 가려서, 열어 주지 않으면 화면이 읽지 못한다.
+                .exposedHeaders("Content-Disposition")
                 .allowCredentials(true)
                 .maxAge(3600);
     }

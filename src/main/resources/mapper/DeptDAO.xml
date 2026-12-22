@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.dept.dao.DeptDAO">
+
+    <resultMap id="deptResultMap" type="DeptVO">
+        <id     property="deptId"   column="dept_id"/>
+        <result property="deptCd"   column="dept_cd"/>
+        <result property="deptNm"   column="dept_nm"/>
+        <result property="deptDc"   column="dept_dc"/>
+        <result property="deptOrdr" column="dept_ordr"/>
+        <result property="useYn"    column="use_yn"/>
+        <result property="regDt"    column="reg_dt"/>
+        <result property="updDt"    column="upd_dt"/>
+        <result property="userCnt"  column="user_cnt"/>
+    </resultMap>
+
+    <sql id="deptColumns">
+        d.dept_id, d.dept_cd, d.dept_nm, d.dept_dc, d.dept_ordr, d.use_yn, d.reg_dt, d.upd_dt,
+        (SELECT COUNT(*) FROM cmn_user u WHERE u.dept_id = d.dept_id) AS user_cnt
+    </sql>
+
+    <select id="selectAll" resultMap="deptResultMap">
+        SELECT <include refid="deptColumns"/>
+          FROM cmn_dept d
+         ORDER BY d.dept_ordr, d.dept_nm
+    </select>
+
+    <select id="selectById" resultMap="deptResultMap">
+        SELECT <include refid="deptColumns"/>
+          FROM cmn_dept d
+         WHERE d.dept_id = #{deptId}
+    </select>
+
+    <!-- 수정할 때는 자기 자신을 빼고 세야 코드를 그대로 두고 이름만 고칠 수 있다. -->
+    <select id="countByDeptCd" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_dept
+         WHERE dept_cd = #{deptCd}
+        <if test="exceptDeptId != null">
+           AND dept_id &lt;&gt; #{exceptDeptId}
+        </if>
+    </select>
+
+    <select id="countUsers" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_user
+         WHERE dept_id = #{deptId}
+    </select>
+
+    <insert id="insert" parameterType="DeptVO"
+            useGeneratedKeys="true" keyProperty="deptId" keyColumn="dept_id">
+        INSERT INTO cmn_dept (dept_cd, dept_nm, dept_dc, dept_ordr, use_yn)
+        VALUES (#{deptCd}, #{deptNm}, #{deptDc}, #{deptOrdr}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="DeptVO">
+        UPDATE cmn_dept
+           SET dept_cd   = #{deptCd},
+               dept_nm   = #{deptNm},
+               dept_dc   = #{deptDc},
+               dept_ordr = #{deptOrdr},
+               use_yn    = #{useYn},
+               upd_dt    = CURRENT_TIMESTAMP
+         WHERE dept_id = #{deptId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_dept
+         WHERE dept_id = #{deptId}
+    </delete>
+
+</mapper>

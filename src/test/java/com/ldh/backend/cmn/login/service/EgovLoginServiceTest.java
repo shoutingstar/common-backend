@@ -65,7 +65,7 @@ class EgovLoginServiceTest {
         assertThat(created.loginId()).isEqualTo("tester1");
         assertThat(created.userNm()).isEqualTo("홍길동");
 
-        LoginResult result = loginService.login(new LoginRequest("tester1", PASSWORD));
+        LoginResult result = loginService.login(new LoginRequest("tester1", PASSWORD), "127.0.0.1");
         assertThat(result.user().loginId()).isEqualTo("tester1");
         assertThat(result.user().lastLoginDt()).isNotNull();
         assertThat(result.tokens().accessToken()).isNotBlank();
@@ -76,13 +76,13 @@ class EgovLoginServiceTest {
     void loginFailsWithWrongPassword() {
         signup("tester2");
 
-        assertThatThrownBy(() -> loginService.login(new LoginRequest("tester2", "wrong-password")))
+        assertThatThrownBy(() -> loginService.login(new LoginRequest("tester2", "wrong-password"), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
     void loginFailsWithUnknownId() {
-        assertThatThrownBy(() -> loginService.login(new LoginRequest("nobody", PASSWORD)))
+        assertThatThrownBy(() -> loginService.login(new LoginRequest("nobody", PASSWORD), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
@@ -100,7 +100,7 @@ class EgovLoginServiceTest {
     @Test
     void refreshRotatesToken() {
         signup("tester4");
-        LoginResult first = loginService.login(new LoginRequest("tester4", PASSWORD));
+        LoginResult first = loginService.login(new LoginRequest("tester4", PASSWORD), "127.0.0.1");
 
         LoginResult second = loginService.refresh(first.tokens().refreshToken());
         assertThat(second.user().loginId()).isEqualTo("tester4");
@@ -114,7 +114,7 @@ class EgovLoginServiceTest {
     @Test
     void logoutRevokesRefreshToken() {
         signup("tester5");
-        LoginResult result = loginService.login(new LoginRequest("tester5", PASSWORD));
+        LoginResult result = loginService.login(new LoginRequest("tester5", PASSWORD), "127.0.0.1");
 
         loginService.logout(result.tokens().refreshToken());
 
@@ -280,16 +280,16 @@ class EgovLoginServiceTest {
         loginService.resetPassword(new PasswordResetRequest(
                 "resetme@example.com", code, "NewPass!2026", "NewPass!2026"));
 
-        assertThat(loginService.login(new LoginRequest("resetme", "NewPass!2026")).user().loginId())
+        assertThat(loginService.login(new LoginRequest("resetme", "NewPass!2026"), "127.0.0.1").user().loginId())
                 .isEqualTo("resetme");
-        assertThatThrownBy(() -> loginService.login(new LoginRequest("resetme", PASSWORD)))
+        assertThatThrownBy(() -> loginService.login(new LoginRequest("resetme", PASSWORD), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
     @Test
     void 재설정하면_기존_로그인_세션이_끊긴다() {
         signup("revokeme");
-        LoginResult before = loginService.login(new LoginRequest("revokeme", PASSWORD));
+        LoginResult before = loginService.login(new LoginRequest("revokeme", PASSWORD), "127.0.0.1");
 
         String code = completeAuth("revokeme@example.com", EmailAuthPurpose.RESET_PW);
         loginService.resetPassword(new PasswordResetRequest(

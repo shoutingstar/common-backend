@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.accesshist.dao.AccessHistDAO">
+
+    <resultMap id="accessHistResultMap" type="AccessHistVO">
+        <id     property="accessHistId" column="access_hist_id"/>
+        <result property="userId"       column="user_id"/>
+        <result property="loginId"      column="login_id"/>
+        <result property="userNm"       column="user_nm"/>
+        <result property="authCd"       column="auth_cd"/>
+        <result property="authNm"       column="auth_nm"/>
+        <result property="deptNm"       column="dept_nm"/>
+        <result property="loginDt"      column="login_dt"/>
+        <result property="logoutDt"     column="logout_dt"/>
+        <result property="accessIp"     column="access_ip"/>
+        <result property="loginRsltCd"  column="login_rslt_cd"/>
+        <result property="failRsn"      column="fail_rsn"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="AccessHistVO"
+            useGeneratedKeys="true" keyProperty="accessHistId" keyColumn="access_hist_id">
+        INSERT INTO cmn_access_hist (user_id, login_id, user_nm, auth_cd, dept_nm,
+                                     access_ip, login_rslt_cd, fail_rsn)
+        VALUES (#{userId}, #{loginId}, #{userNm}, #{authCd}, #{deptNm},
+                #{accessIp}, #{loginRsltCd}, #{failRsn})
+    </insert>
+
+    <!--
+      로그아웃 일시는 아직 닫히지 않은 가장 최근 성공 이력 한 건에만 찍는다.
+      같은 사람이 여러 자리에서 로그인해 있으면 최근 것부터 닫힌다.
+      어느 자리에서 나갔는지는 Refresh 토큰만으로는 알 수 없다.
+    -->
+    <update id="updateLogoutDt">
+        UPDATE cmn_access_hist
+           SET logout_dt = CURRENT_TIMESTAMP
+         WHERE access_hist_id = (
+               SELECT access_hist_id
+                 FROM cmn_access_hist
+                WHERE user_id       = #{userId}
+                  AND login_rslt_cd = 'S'
+                  AND logout_dt IS NULL
+                ORDER BY login_dt DESC, access_hist_id DESC
+                LIMIT 1)
+    </update>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromDt != null">
+                AND login_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND login_dt &lt;= #{toDt}
+            </if>
+            <if test="authCd != null">
+                AND auth_cd = #{authCd}
+            </if>
+            <if test="loginRsltCd != null">
+                AND login_rslt_cd = #{loginRsltCd}
+            </if>
+        </where>
+    </sql>
+
+    <sql id="searchWhereAliased">
+        <where>
+            <if test="fromDt != null">
+                AND h.login_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND h.login_dt &lt;= #{toDt}
+            </if>
+            <if test="authCd != null">
+                AND h.auth_cd = #{authCd}
+            </if>
+            <if test="loginRsltCd != null">
+                AND h.login_rslt_cd = #{loginRsltCd}
+            </if>
+        </where>
+    </sql>
+
+    <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
+    <select id="selectList" resultMap="accessHistResultMap">
+        SELECT h.access_hist_id, h.user_id, h.login_id, h.user_nm, h.auth_cd, h.dept_nm,
+               h.login_dt, h.logout_dt, h.access_ip, h.login_rslt_cd, h.fail_rsn,
+               a.auth_nm
+          FROM cmn_access_hist h
+          LEFT JOIN cmn_authority a ON a.auth_cd = h.auth_cd
+        <include refid="searchWhereAliased"/>
+         ORDER BY h.login_dt DESC, h.access_hist_id DESC
+        <if test="limit != null">
+         LIMIT #{limit} OFFSET #{offset}
+        </if>
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_access_hist
+        <include refid="searchWhere"/>
+    </select>
+
+</mapper>

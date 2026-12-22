@@ -42,5 +42,8 @@ public interface UserDAO {
     List<UserVO> selectAll();
 
     /** 사용자에게 권한을 부여한다. */
-    int updateAuthority(@Param("userId") Long userId, @Param("authCd") String authCd);
+/** 관리자가 사용자의 부서를 지정한다. deptId 가 null 이면 부서 미지정으로 되돌린다. */
+    int updateDept(@Param("userId") Long userId, @Param("deptId") Long deptId);
+
+        int updateAuthority(@Param("userId") Long userId, @Param("authCd") String authCd);
 }

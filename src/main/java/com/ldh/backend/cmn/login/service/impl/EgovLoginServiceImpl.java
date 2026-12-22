@@ -9,6 +9,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ldh.backend.cmn.accesshist.service.EgovAccessHistService;
+import com.ldh.backend.cmn.accesshist.util.AccessHistCode;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
 import com.ldh.backend.cmn.login.dto.EmailSendRequest;
@@ -56,16 +58,19 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
     private final JwtProvider jwtProvider;
     private final EmailSender emailSender;
     private final PasswordEncoder passwordEncoder;
+    private final EgovAccessHistService accessHistService;
     private final SecureRandom random = new SecureRandom();
 
     public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, EmailAuthDAO emailAuthDAO,
-            JwtProvider jwtProvider, EmailSender emailSender, PasswordEncoder passwordEncoder) {
+            JwtProvider jwtProvider, EmailSender emailSender, PasswordEncoder passwordEncoder,
+            EgovAccessHistService accessHistService) {
         this.userDAO = userDAO;
         this.authTokenDAO = authTokenDAO;
         this.emailAuthDAO = emailAuthDAO;
         this.jwtProvider = jwtProvider;
         this.emailSender = emailSender;
         this.passwordEncoder = passwordEncoder;
+        this.accessHistService = accessHistService;
     }
 
     @Override
@@ -214,20 +219,31 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
 
     @Override
     @Transactional
-    public LoginResult login(LoginRequest request) {
-        UserVO user = userDAO.selectByLoginId(request.loginId())
-                .orElseThrow(() -> new UnauthorizedException("아이디 또는 비밀번호가 올바르지 않습니다."));
+    public LoginResult login(LoginRequest request, String accessIp) {
+        // 접속 이력은 성공·실패를 모두 남긴다.
+        // 실패 기록은 accessHistService 가 따로 떼어 낸 트랜잭션에 적는다.
+        // 아래에서 예외를 던지면 이 트랜잭션은 되돌아가기 때문이다.
+        UserVO user = userDAO.selectByLoginId(request.loginId()).orElse(null);
+        if (user == null) {
+            recordLoginFail(request.loginId(), null, AccessHistCode.FAIL_NO_SUCH_ID, accessIp);
+            leaveaTrace("login failed: loginId=" + request.loginId());
+            throw new UnauthorizedException("아이디 또는 비밀번호가 올바르지 않습니다.");
+        }
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             userDAO.updateLoginFail(user.getUserId());
+            recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_WRONG_PASSWORD, accessIp);
             leaveaTrace("login failed: loginId=" + request.loginId());
             throw new UnauthorizedException("아이디 또는 비밀번호가 올바르지 않습니다.");
         }
         if (!user.isActive()) {
+            recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_INACTIVE_USER, accessIp);
+            leaveaTrace("login blocked: loginId=" + request.loginId());
             throw new UnauthorizedException("사용할 수 없는 계정입니다. 관리자에게 문의하세요.");
         }
 
         userDAO.updateLoginSuccess(user.getUserId());
+        accessHistService.insertLoginSuccess(user, accessIp);
         leaveaTrace("login success: loginId=" + request.loginId());
 
         TokenPair tokens = issueTokens(user);
@@ -263,6 +279,10 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         if (refreshToken == null || refreshToken.isBlank()) {
             return;
         }
+        // 누가 나가는지는 토큰을 폐기하기 전에 알아 둬야 한다. 폐기한 뒤에는 찾을 수 없다.
+        authTokenDAO.selectActiveByValue(refreshToken)
+                .ifPresent(token -> accessHistService.updateLogoutDt(token.getUserId()));
+
         authTokenDAO.revokeByValue(refreshToken);
         leaveaTrace("logout");
     }
@@ -273,6 +293,19 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
     }
 
     /** Access/Refresh 토큰을 발급하고 Refresh 토큰을 DB 에 저장한다. */
+    /**
+     * 실패 이력을 남긴다. 기록하다 터져도 로그인 처리는 그대로 간다.
+     * 비밀번호가 틀린 사람에게 401 대신 500 을 돌려주면 안 된다.
+     * 대신 조용히 넘기지 않고 흔적을 남긴다.
+     */
+    private void recordLoginFail(String loginId, UserVO user, String failRsn, String accessIp) {
+        try {
+            accessHistService.insertLoginFail(loginId, user, failRsn, accessIp);
+        } catch (RuntimeException e) {
+            leaveaTrace("access hist insert failed: loginId=" + loginId + ", " + e.getMessage());
+        }
+    }
+
     private TokenPair issueTokens(UserVO user) {
         String accessToken = jwtProvider.createAccessToken(user.getUserId(), user.getLoginId());
         String refreshToken = jwtProvider.createRefreshToken(user.getUserId(), user.getLoginId());

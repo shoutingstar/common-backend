@@ -22,6 +22,9 @@ public interface EgovUserService {
     /** 사용자에게 권한을 부여한다. */
     UserResponse updateUserAuthority(Long userId, String authCd);
 
+    /** 관리자가 사용자의 소속 부서를 지정한다. deptId 가 null 이면 부서 미지정으로 되돌린다. */
+    UserResponse updateUserDept(Long userId, Long deptId);
+
     /** 마이페이지에 보여 줄 내 정보. */
     MyProfileResponse selectMyProfile(Long userId);
 

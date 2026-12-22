@@ -23,6 +23,8 @@
 		<java.version>17</java.version>
 		<!-- Spring Boot 3.5.x 와 맞는 MyBatis 스타터 (4.x 는 Boot 4 전용) -->
 		<mybatis-spring-boot.version>3.0.5</mybatis-spring-boot.version>
+		<!-- 접속이력 엑셀 생성용 Apache POI -->
+		<poi.version>5.5.1</poi.version>
 	</properties>
 
 	<!-- eGovFrame 산출물은 Maven Central 이 아니라 전자정부 표준프레임워크 저장소에 있다. -->
@@ -154,6 +156,13 @@
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-crypto</artifactId>
+		</dependency>
+
+		<!-- 접속이력 엑셀(.xlsx) 생성. 전자정부 parent 가 버전을 관리하지 않아 직접 지정한다. -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>${poi.version}</version>
 		</dependency>
 
 		<dependency>

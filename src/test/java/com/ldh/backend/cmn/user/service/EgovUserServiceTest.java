@@ -120,9 +120,9 @@ class EgovUserServiceTest {
         userService.changePassword(user.userId(),
                 new PasswordChangeRequest(PASSWORD, "NewPass!2026", "NewPass!2026"));
 
-        assertThat(loginService.login(new LoginRequest("pwchange1", "NewPass!2026")).user().loginId())
+        assertThat(loginService.login(new LoginRequest("pwchange1", "NewPass!2026"), "127.0.0.1").user().loginId())
                 .isEqualTo("pwchange1");
-        assertThatThrownBy(() -> loginService.login(new LoginRequest("pwchange1", PASSWORD)))
+        assertThatThrownBy(() -> loginService.login(new LoginRequest("pwchange1", PASSWORD), "127.0.0.1"))
                 .isInstanceOf(UnauthorizedException.class);
     }
 
@@ -139,7 +139,7 @@ class EgovUserServiceTest {
     @Test
     void 비밀번호를_바꾸면_기존_로그인_세션이_끊긴다() {
         UserResponse user = signup("pwchange3");
-        LoginResult before = loginService.login(new LoginRequest("pwchange3", PASSWORD));
+        LoginResult before = loginService.login(new LoginRequest("pwchange3", PASSWORD), "127.0.0.1");
 
         userService.changePassword(user.userId(),
                 new PasswordChangeRequest(PASSWORD, "NewPass!2026", "NewPass!2026"));

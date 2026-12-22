@@ -10,6 +10,8 @@
         <result property="password"     column="password"/>
         <result property="email"        column="email"/>
         <result property="authCd"       column="auth_cd"/>
+        <result property="deptId"       column="dept_id"/>
+        <result property="deptNm"       column="dept_nm"/>
         <result property="useYn"        column="use_yn"/>
         <result property="loginFailCnt" column="login_fail_cnt"/>
         <result property="lastLoginDt"  column="last_login_dt"/>
@@ -18,28 +20,35 @@
     </resultMap>
 
     <sql id="userColumns">
-        user_id, login_id, user_nm, password, email, auth_cd,
-        mobile_no, tel_no, zip_cd, addr, addr_detail, email_vrfc_yn, agree_dt, profl_img_path,
-        use_yn, login_fail_cnt, last_login_dt, reg_dt, upd_dt
+        u.user_id, u.login_id, u.user_nm, u.password, u.email, u.auth_cd, u.dept_id,
+        u.mobile_no, u.tel_no, u.zip_cd, u.addr, u.addr_detail, u.email_vrfc_yn, u.agree_dt,
+        u.profl_img_path, u.use_yn, u.login_fail_cnt, u.last_login_dt, u.reg_dt, u.upd_dt,
+        d.dept_nm
+    </sql>
+
+    <!-- 부서명은 cmn_user 에 없다. 부서가 없는 사용자도 빠지지 않게 LEFT JOIN 으로 붙인다. -->
+    <sql id="userFrom">
+        FROM cmn_user u
+        LEFT JOIN cmn_dept d ON d.dept_id = u.dept_id
     </sql>
 
     <select id="selectByLoginId" resultMap="userResultMap">
         SELECT <include refid="userColumns"/>
-          FROM cmn_user
-         WHERE login_id = #{loginId}
+        <include refid="userFrom"/>
+         WHERE u.login_id = #{loginId}
     </select>
 
     <select id="selectById" resultMap="userResultMap">
         SELECT <include refid="userColumns"/>
-          FROM cmn_user
-         WHERE user_id = #{userId}
+        <include refid="userFrom"/>
+         WHERE u.user_id = #{userId}
     </select>
 
     <select id="selectByEmail" resultMap="userResultMap">
         SELECT <include refid="userColumns"/>
-          FROM cmn_user
-         WHERE email = #{email}
-         ORDER BY user_id
+        <include refid="userFrom"/>
+         WHERE u.email = #{email}
+         ORDER BY u.user_id
          LIMIT 1
     </select>
 
@@ -111,9 +120,17 @@
 
     <select id="selectAll" resultMap="userResultMap">
         SELECT <include refid="userColumns"/>
-          FROM cmn_user
-         ORDER BY user_id
+        <include refid="userFrom"/>
+         ORDER BY u.user_id
     </select>
+
+    <!-- 관리자가 사용자의 부서를 지정한다. dept_id 가 NULL 이면 부서 미지정으로 되돌린다. -->
+    <update id="updateDept">
+        UPDATE cmn_user
+           SET dept_id = #{deptId},
+               upd_dt  = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+    </update>
 
     <update id="updateAuthority">
         UPDATE cmn_user

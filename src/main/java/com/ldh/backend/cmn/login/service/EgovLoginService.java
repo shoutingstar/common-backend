@@ -38,7 +38,7 @@ public interface EgovLoginService {
     UserResponse insertUser(SignupRequest request);
 
     /** 로그인. 성공 시 Access/Refresh 토큰을 발급한다. */
-    LoginResult login(LoginRequest request);
+    LoginResult login(LoginRequest request, String accessIp);
 
     /** Refresh 토큰으로 Access 토큰을 재발급한다. 기존 Refresh 토큰은 폐기한다(회전). */
     LoginResult refresh(String refreshToken);

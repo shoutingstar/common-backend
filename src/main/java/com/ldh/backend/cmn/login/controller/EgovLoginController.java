@@ -27,10 +27,12 @@ import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
+import com.ldh.backend.cmn.util.ClientIpUtil;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.util.CookieUtil;
 import com.ldh.backend.cmn.util.JwtProvider;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /**
@@ -94,8 +96,10 @@ public class EgovLoginController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<UserResponse> login(@Valid @RequestBody LoginRequest request) {
-        return withTokenCookies(loginService.login(request));
+    public ResponseEntity<UserResponse> login(@Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        // 접속지 IP 를 꺼내는 것은 요청을 다루는 일이라 컨트롤러가 한다.
+        return withTokenCookies(loginService.login(request, ClientIpUtil.resolve(httpRequest)));
     }
 
     @PostMapping("/refresh")

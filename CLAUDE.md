@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_access_hist` |
 
 ## 1. 기본 개발 원칙
 
@@ -67,6 +67,8 @@ backend/
 | `cmn/authority/` | 권한 목록, 권한-메뉴 매핑 | `/api/authorities/**` |
 | `cmn/schedule/` | 일정관리 (개인일정 / 전사공용일정) | `/api/schedules/**` |
 | `cmn/holiday/` | 공휴일관리 (법정·임시·회사지정), 공공데이터 동기화 | `/api/holidays/**` |
+| `cmn/dept/` | 부서관리 (등록·수정·삭제) | `/api/depts/**` |
+| `cmn/accesshist/` | 사용자 접속 이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
 `health` 는 DB 를 쓰지 않아 `dao` 가 없다.
@@ -83,6 +85,8 @@ backend/
 | `cmn/authority/dao/AuthorityDAO.java` | `cmn_authority`, `cmn_menu_authority` | `resources/mapper/AuthorityDAO.xml` |
 | `cmn/schedule/dao/ScheduleDAO.java` | `cmn_schedule` | `resources/mapper/ScheduleDAO.xml` |
 | `cmn/holiday/dao/HolidayDAO.java` | `cmn_holiday` | `resources/mapper/HolidayDAO.xml` |
+| `cmn/dept/dao/DeptDAO.java` | `cmn_dept` | `resources/mapper/DeptDAO.xml` |
+| `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 
 XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
 (예: `com.ldh.backend.cmn.user.dao.UserDAO`)
@@ -99,6 +103,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/exception/` | `BadRequestException`(400), `UnauthorizedException`(401), `ForbiddenException`(403), `NotFoundException`(404), `DuplicateException`(409), 전역 예외 처리 |
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
+| `cmn/util/ClientIpUtil.java` | 접속지 IP 추출 (프록시 헤더를 먼저 본다) |
 
 ### 기능 사이의 참조
 
@@ -194,6 +199,43 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   1 건이면 `item` 이 객체, 여러 건이면 배열). 셋 다 받아 주고 테스트로 지킨다.
 - 외부 API 테스트는 네트워크를 타지 않는다. `PublicHolidayClient` 를 바꿔 끼운다.
   망이 끊긴 자리에서 빨간불이 뜨면 그건 코드가 깨진 게 아니라 테스트가 잘못 만들어진 것이다.
+
+### 접속이력·부서 규칙
+
+사용자 접속 이력은 `cmn_access_hist` 에 쌓고, 관리자만 조회한다 (`/api/access-hist/**`).
+부서는 `cmn_dept` 에 두고 `cmn_user.dept_id` 로 잇는다.
+
+- **이력은 접속 당시의 값을 함께 적어 둔다** (`user_nm`, `auth_cd`, `dept_nm`).
+  `cmn_user` 를 조인하면 이름이나 부서가 바뀔 때 과거 기록까지 현재 값으로 바뀐다.
+  이력은 "그때 무슨 일이 있었는지"를 남기는 것이라 그러면 쓸모가 없다.
+  권한명(`auth_nm`)만 예외로 `cmn_authority` 를 조인한다. 코드가 가리키는 이름일 뿐이라서다.
+- **`user_id` 에 외래키를 걸지 않았다.** 사용자가 지워져도 이력은 남아야 하고,
+  실패 기록은 로그인과 다른 트랜잭션에서 적히므로 외래키가 걸리면 기록이 로그인을 깨뜨린다.
+  없는 아이디로 시도한 건은 붙일 사용자가 없어 `user_id` 가 `NULL` 이다.
+- **실패 이력은 `REQUIRES_NEW` 로 따로 떼어 낸 트랜잭션에 적는다.**
+  `login()` 은 `@Transactional` 이고 바로 뒤에 예외를 던진다. 같은 트랜잭션에 적으면
+  그 기록까지 함께 되돌아가서, 정작 남겨야 할 실패 이력이 하나도 쌓이지 않는다.
+- **기록이 로그인 결과를 바꾸지 못하게 한다.** 실패 기록은
+  `EgovLoginServiceImpl.recordLoginFail` 에서 감싸고, 터지면 흔적만 남기고 넘어간다.
+  비밀번호가 틀린 사람에게 401 대신 500 을 돌려주는 쪽이 더 나쁘다.
+- **로그아웃 일시는 아직 닫히지 않은 가장 최근 성공 이력 한 건에만 찍는다.**
+  Refresh 토큰만으로는 어느 자리에서 나갔는지 알 수 없다. 여러 자리에서 로그인해 있으면
+  최근 것부터 닫힌다. 토큰을 폐기하기 전에 누구인지 먼저 알아 둔다.
+- 접속지 IP 는 `ClientIpUtil` 로 꺼낸다. 프록시가 붙여 주는 헤더를 먼저 보고
+  없을 때만 소켓 주소를 쓴다. **헤더는 꾸며낼 수 있으므로 접근 제어에 쓰지 않는다.** 기록용이다.
+- 조회 기간은 날짜로 받아 **시작일 00:00:00 ~ 종료일 23:59:59.999999999** 로 넓힌다.
+  종료일을 그대로 쓰면 그 날 기록이 통째로 빠진다.
+- 한 번에 가져올 수 있는 건수는 `AccessHistSearchRequest.MAX_SIZE` 로 막는다.
+  달라는 대로 주면 이력이 쌓일수록 한 번의 조회가 서버를 눕힌다.
+- **엑셀은 화면에 보이는 쪽이 아니라 검색조건에 맞는 전부를 담는다.**
+  Apache POI 의 `SXSSFWorkbook`(스트리밍)을 쓰고, 다 쓰면 `dispose()` 로 임시파일을 지운다.
+  `EXCEL_MAX_ROWS` 를 넘으면 조용히 자르지 않고 기간을 좁혀 달라고 알린다.
+  잘린 줄 모르는 쪽이 더 위험하다.
+- 로그인결과·실패사유 문구는 `util/AccessHistCode.java` 한 곳에만 둔다.
+- **소속이 남아 있는 부서는 지우지 못한다.** 지우면 사용자의 부서가 말없이 사라진다.
+  쓰지 않게 된 부서는 `use_yn` 을 `N` 으로 둔다.
+- 사용자의 부서 지정은 `PUT /api/users/{userId}/dept` 다. `deptId` 를 `null` 로 보내면
+  부서 미지정으로 되돌린다. 비우는 것은 허용하고, 값을 줬다면 있는 부서여야 한다.
 
 ### 세부 규칙
 

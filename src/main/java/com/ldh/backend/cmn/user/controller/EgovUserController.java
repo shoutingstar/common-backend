@@ -22,6 +22,7 @@ import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
 import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
 import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
+import com.ldh.backend.cmn.user.dto.UserDeptRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
@@ -109,5 +110,11 @@ public class EgovUserController {
     public UserResponse grantAuthority(@PathVariable Long userId,
             @Valid @RequestBody UserAuthorityRequest request) {
         return userService.updateUserAuthority(userId, request.authCd());
+    }
+
+    /** 사용자의 소속 부서를 지정한다. deptId 를 비워 보내면 부서 미지정이 된다. */
+    @PutMapping("/{userId}/dept")
+    public UserResponse setDept(@PathVariable Long userId, @RequestBody UserDeptRequest request) {
+        return userService.updateUserDept(userId, request.deptId());
     }
 }

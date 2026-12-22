@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.authority.dao.AuthorityDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
+import com.ldh.backend.cmn.dept.dao.DeptDAO;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.NotFoundException;
 import com.ldh.backend.cmn.login.dao.AuthTokenDAO;
@@ -31,15 +32,18 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     private final UserDAO userDAO;
     private final AuthorityDAO authorityDAO;
+    private final DeptDAO deptDAO;
     // 비밀번호를 바꾸면 기존 토큰을 끊어야 해서 로그인 기능의 DAO 를 함께 쓴다.
     private final AuthTokenDAO authTokenDAO;
     private final PasswordEncoder passwordEncoder;
     private final ProfileImageStore profileImageStore;
 
-    public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, AuthTokenDAO authTokenDAO,
+    public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, DeptDAO deptDAO,
+            AuthTokenDAO authTokenDAO,
             PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore) {
         this.userDAO = userDAO;
         this.authorityDAO = authorityDAO;
+        this.deptDAO = deptDAO;
         this.authTokenDAO = authTokenDAO;
         this.passwordEncoder = passwordEncoder;
         this.profileImageStore = profileImageStore;
@@ -150,7 +154,20 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private UserVO getUserOrThrow(Long userId) {
+@Override
+    @Transactional
+    public UserResponse updateUserDept(Long userId, Long deptId) {
+        getUserOrThrow(userId);
+        // 부서를 비우는 것(미지정)은 허용한다. 값을 줬다면 있는 부서여야 한다.
+        if (deptId != null && deptDAO.selectById(deptId).isEmpty()) {
+            throw new NotFoundException("부서를 찾을 수 없습니다. (deptId=" + deptId + ")");
+        }
+        userDAO.updateDept(userId, deptId);
+        leaveaTrace("user dept set: userId=" + userId + ", deptId=" + deptId);
+        return UserResponse.from(getUserOrThrow(userId));
+    }
+
+        private UserVO getUserOrThrow(Long userId) {
         return userDAO.selectById(userId)
                 .orElseThrow(() -> new NotFoundException("사용자를 찾을 수 없습니다."));
     }

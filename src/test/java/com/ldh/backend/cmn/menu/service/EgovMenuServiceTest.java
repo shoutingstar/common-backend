@@ -73,7 +73,7 @@ class EgovMenuServiceTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(system.children()).extracting(MenuResponse::menuNm)
-                .containsExactly("메뉴관리", "공휴일관리");
+                .containsExactly("메뉴관리", "공휴일관리", "부서관리", "접속이력조회");
         assertThat(system.children().get(0).programUrl()).isEqualTo("/system/menu");
     }
 
