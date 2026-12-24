@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist` |
 
 ## 1. 기본 개발 원칙
 
@@ -69,7 +69,7 @@ backend/
 | `cmn/holiday/` | 공휴일관리 (법정·임시·회사지정), 공공데이터 동기화 | `/api/holidays/**` |
 | `cmn/dept/` | 부서관리 (등록·수정·삭제) | `/api/depts/**` |
 | `cmn/jbps/` | 직위관리 (등록·수정·삭제) | `/api/jbps/**` |
-| `cmn/accesshist/` | 사용자 접속 이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**` |
+| `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
 `health` 는 DB 를 쓰지 않아 `dao` 가 없다.
@@ -89,6 +89,8 @@ backend/
 | `cmn/dept/dao/DeptDAO.java` | `cmn_dept` | `resources/mapper/DeptDAO.xml` |
 | `cmn/jbps/dao/JbpsDAO.java` | `cmn_jbps` | `resources/mapper/JbpsDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
+| `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
+| `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
 
 XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
 (예: `com.ldh.backend.cmn.user.dao.UserDAO`)
@@ -102,6 +104,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/config/WebMvcConfig.java` | 인터셉터 등록 (열어 둘 경로, 관리자 전용 경로 정의) |
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
 | `cmn/interceptor/AdminInterceptor.java` | 관리자 전용 API 권한 확인 |
+| `cmn/interceptor/PrvcAccessInterceptor.java` | `@PrvcAccess` 가 붙은 API 의 개인정보 접속이력 적재 |
 | `cmn/exception/` | `BadRequestException`(400), `UnauthorizedException`(401), `ForbiddenException`(403), `NotFoundException`(404), `DuplicateException`(409), 전역 예외 처리 |
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
@@ -210,7 +213,8 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 
 ### 접속이력·부서 규칙
 
-사용자 접속 이력은 `cmn_access_hist` 에 쌓고, 관리자만 조회한다 (`/api/access-hist/**`).
+로그인 이력은 `cmn_access_hist`, 페이지 접속이력은 `cmn_page_access_hist`,
+개인정보 접속이력은 `cmn_prvc_access_hist` 에 쌓고, 관리자만 조회한다 (`/api/access-hist/**`).
 부서는 `cmn_dept` 에 두고 `cmn_user.dept_id` 로 잇는다.
 
 - **이력은 접속 당시의 값을 함께 적어 둔다** (`user_nm`, `auth_cd`, `dept_nm`).
@@ -237,9 +241,21 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   달라는 대로 주면 이력이 쌓일수록 한 번의 조회가 서버를 눕힌다.
 - **엑셀은 화면에 보이는 쪽이 아니라 검색조건에 맞는 전부를 담는다.**
   Apache POI 의 `SXSSFWorkbook`(스트리밍)을 쓰고, 다 쓰면 `dispose()` 로 임시파일을 지운다.
-  `EXCEL_MAX_ROWS` 를 넘으면 조용히 자르지 않고 기간을 좁혀 달라고 알린다.
+  `AccessHistExcelWriter.MAX_ROWS` 를 넘으면 조용히 자르지 않고 기간을 좁혀 달라고 알린다.
   잘린 줄 모르는 쪽이 더 위험하다.
-- 로그인결과·실패사유 문구는 `util/AccessHistCode.java` 한 곳에만 둔다.
+- 결과·인증단계·처리유형·실패사유 문구는 `util/AccessHistCode.java` 한 곳에만 둔다.
+- 엑셀 열 구성은 `util/AccessHistExcelColumns.java` 에 있다. 화면 그리드(`accessHistColumns.tsx`)와 차례를 맞춘다.
+- **다른 사람의 개인정보를 내려 주거나 고치는 API 를 만들면 `@PrvcAccess` 를 붙인다.**
+  붙이지 않으면 개인정보 접속이력에 남지 않는다. 여러 명을 다루면 컨트롤러에서
+  `PrvcAccessContext.record` 로 건수와 대상자를 알려 준다. 한 명이면 경로 변수 이름을 `{userId}` 로 둔다.
+  인터셉터가 그 이름으로 대상자를 찾는다. 본인 정보(`/api/users/me`)에는 붙이지 않는다.
+- 처리 대상자(`trgt_info`)는 `PrvcSubject` 로만 만들고 읽는다. 한 줄에 한 명이고 이름의 줄바꿈은 지운다.
+  쉼표로 이으면 이름에 쉼표를 넣어 다른 사람을 꾸며 넣을 수 있다.
+- **`PrvcAccessInterceptor` 는 `AdminInterceptor` 보다 먼저 등록한다.** 뒤에 두면 권한이 없어
+  막힌 시도가 남지 않는다. `AccessHistApiTest` 가 지킨다.
+- 개인정보 이력의 실패 사유에는 우리가 만든 예외의 문구만 적는다. 그 밖의 예외 문구에는 SQL 이나 입력값이 섞일 수 있다.
+- 페이지 접속이력은 화면에서 **경로만** 받는다. 이름·권한·성공 여부를 화면이 보낸 대로 믿지 않는다.
+  관리자 화면 판정은 `/system/` 으로 시작하는지로 한다. 프론트 `AdminRoute` 범위를 바꾸면 함께 고친다.
 - **소속이 남아 있는 부서는 지우지 못한다.** 지우면 사용자의 부서가 말없이 사라진다.
   쓰지 않게 된 부서는 `use_yn` 을 `N` 으로 둔다.
 - 사용자의 부서 지정은 `PUT /api/users/{userId}/dept` 다. `deptId` 를 `null` 로 보내면

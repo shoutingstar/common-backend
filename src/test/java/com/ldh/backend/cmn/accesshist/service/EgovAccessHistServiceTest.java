@@ -95,6 +95,7 @@ class EgovAccessHistServiceTest {
         AccessHistResponse row = rows.get(0);
         assertThat(row.loginRsltCd()).isEqualTo(AccessHistCode.RSLT_SUCCESS);
         assertThat(row.loginRsltNm()).isEqualTo("성공");
+        assertThat(row.vrfcStepNm()).isEqualTo("1차 인증");
         assertThat(row.userNm()).isEqualTo("홍길동");
         assertThat(row.authCd()).isEqualTo("USER");
         assertThat(row.accessIp()).isEqualTo(IP);
@@ -259,7 +260,7 @@ class EgovAccessHistServiceTest {
         assertThat(request.pageOrFirst()).isEqualTo(1);
         assertThat(request.sizeOrDefault()).isEqualTo(AccessHistSearchRequest.DEFAULT_SIZE);
         // 결과를 ALL 이 아닌 null 로 줘도 조건에서 빠진다
-        assertThat(request.loginRsltCdOrNull()).isNull();
+        assertThat(request.rsltCdOrNull()).isNull();
         assertThat(accessHistService.selectAccessHistList(request).page()).isEqualTo(1);
     }
 
@@ -274,7 +275,7 @@ class EgovAccessHistServiceTest {
                 AccessHistCode.RSLT_SUCCESS, null, null);
 
         long totalCount = accessHistService.selectAccessHistList(request).totalCount();
-        byte[] excel = accessHistService.selectAccessHistExcel(request);
+        byte[] excel = accessHistService.selectAccessHistExcel(request).content();
 
         assertThat(excel).isNotEmpty();
         // .xlsx 는 zip 이라 PK 로 시작한다
@@ -282,18 +283,12 @@ class EgovAccessHistServiceTest {
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
             Sheet sheet = workbook.getSheetAt(0);
-            assertThat(sheet.getSheetName()).isEqualTo("접속이력");
+            assertThat(sheet.getSheetName()).isEqualTo("로그인이력");
 
             Row header = sheet.getRow(0);
-            assertThat(header.getCell(0).getStringCellValue()).isEqualTo("로그인 일시");
-            assertThat(header.getCell(1).getStringCellValue()).isEqualTo("로그아웃 일시");
-            assertThat(header.getCell(2).getStringCellValue()).isEqualTo("계정권한");
-            assertThat(header.getCell(3).getStringCellValue()).isEqualTo("아이디");
-            assertThat(header.getCell(4).getStringCellValue()).isEqualTo("이름");
-            assertThat(header.getCell(5).getStringCellValue()).isEqualTo("부서명");
-            assertThat(header.getCell(6).getStringCellValue()).isEqualTo("접속지 IP");
-            assertThat(header.getCell(7).getStringCellValue()).isEqualTo("로그인 결과");
-            assertThat(header.getCell(8).getStringCellValue()).isEqualTo("실패사유");
+            assertThat(header).extracting(cell -> cell.getStringCellValue()).containsExactly(
+                    "순번", "로그인 일시", "로그아웃 일시", "계정권한", "아이디", "이름", "부서명",
+                    "접속지 IP", "로그인 결과", "인증 단계", "실패 사유");
 
             // 머리글 한 줄을 뺀 나머지가 조회 건수와 같아야 한다
             assertThat(sheet.getLastRowNum()).isEqualTo((int) totalCount);
@@ -307,12 +302,12 @@ class EgovAccessHistServiceTest {
 
         LocalDate today = LocalDate.now();
         byte[] excel = accessHistService.selectAccessHistExcel(
-                new AccessHistSearchRequest(today, today, "USER", AccessHistCode.RSLT_SUCCESS, null, null));
+                new AccessHistSearchRequest(today, today, "USER", AccessHistCode.RSLT_SUCCESS, null, null)).content();
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(excel))) {
             Sheet sheet = workbook.getSheetAt(0);
             // 코드(USER)가 아니라 이름(일반사용자)이 적혀야 한다
-            assertThat(sheet.getRow(1).getCell(2).getStringCellValue()).isEqualTo("일반사용자");
+            assertThat(sheet.getRow(1).getCell(3).getStringCellValue()).isEqualTo("일반사용자");
         }
     }
 }

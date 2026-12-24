@@ -15,15 +15,16 @@
         <result property="logoutDt"     column="logout_dt"/>
         <result property="accessIp"     column="access_ip"/>
         <result property="loginRsltCd"  column="login_rslt_cd"/>
+        <result property="vrfcStepCd"   column="vrfc_step_cd"/>
         <result property="failRsn"      column="fail_rsn"/>
     </resultMap>
 
     <insert id="insert" parameterType="AccessHistVO"
             useGeneratedKeys="true" keyProperty="accessHistId" keyColumn="access_hist_id">
         INSERT INTO cmn_access_hist (user_id, login_id, user_nm, auth_cd, dept_nm,
-                                     access_ip, login_rslt_cd, fail_rsn)
+                                     access_ip, login_rslt_cd, vrfc_step_cd, fail_rsn)
         VALUES (#{userId}, #{loginId}, #{userNm}, #{authCd}, #{deptNm},
-                #{accessIp}, #{loginRsltCd}, #{failRsn})
+                #{accessIp}, #{loginRsltCd}, #{vrfcStepCd}, #{failRsn})
     </insert>
 
     <!--
@@ -81,7 +82,8 @@
     <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
     <select id="selectList" resultMap="accessHistResultMap">
         SELECT h.access_hist_id, h.user_id, h.login_id, h.user_nm, h.auth_cd, h.dept_nm,
-               h.login_dt, h.logout_dt, h.access_ip, h.login_rslt_cd, h.fail_rsn,
+               h.login_dt, h.logout_dt, h.access_ip, h.login_rslt_cd,
+               h.vrfc_step_cd, h.fail_rsn,
                a.auth_nm
           FROM cmn_access_hist h
           LEFT JOIN cmn_authority a ON a.auth_cd = h.auth_cd

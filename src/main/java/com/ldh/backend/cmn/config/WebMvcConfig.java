@@ -6,6 +6,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.ldh.backend.cmn.interceptor.AdminInterceptor;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
+import com.ldh.backend.cmn.interceptor.PrvcAccessInterceptor;
 
 /**
  * 인터셉터 등록.
@@ -16,10 +17,13 @@ import com.ldh.backend.cmn.interceptor.AuthInterceptor;
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final PrvcAccessInterceptor prvcAccessInterceptor;
     private final AdminInterceptor adminInterceptor;
 
-    public WebMvcConfig(AuthInterceptor authInterceptor, AdminInterceptor adminInterceptor) {
+    public WebMvcConfig(AuthInterceptor authInterceptor,
+            PrvcAccessInterceptor prvcAccessInterceptor, AdminInterceptor adminInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.prvcAccessInterceptor = prvcAccessInterceptor;
         this.adminInterceptor = adminInterceptor;
     }
 
@@ -40,8 +44,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/refresh",
                         "/api/auth/logout");
 
-        registry.addInterceptor(adminInterceptor)
+        // 관리자 확인보다 앞에 둔다. 권한이 없어 막힌 시도도 개인정보 접속이력에 남겨야 한다.
+        registry.addInterceptor(prvcAccessInterceptor)
                 .order(2)
+                .addPathPatterns("/api/**");
+
+        registry.addInterceptor(adminInterceptor)
+                .order(3)
                 .addPathPatterns(
                         "/api/menus/**",
                         "/api/programs/**",

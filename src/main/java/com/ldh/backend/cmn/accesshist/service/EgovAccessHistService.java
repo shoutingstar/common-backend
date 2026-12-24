@@ -1,10 +1,12 @@
 package com.ldh.backend.cmn.accesshist.service;
 
+import com.ldh.backend.cmn.accesshist.dto.AccessHistExcel;
 import com.ldh.backend.cmn.accesshist.dto.AccessHistPageResponse;
+import com.ldh.backend.cmn.accesshist.dto.AccessHistResponse;
 import com.ldh.backend.cmn.accesshist.dto.AccessHistSearchRequest;
 import com.ldh.backend.cmn.user.vo.UserVO;
 
-/** 사용자 접속 이력 업무 인터페이스. */
+/** 로그인 이력 업무 인터페이스. */
 public interface EgovAccessHistService {
 
     /** 로그인 성공을 기록한다. */
@@ -20,11 +22,11 @@ public interface EgovAccessHistService {
     void updateLogoutDt(Long userId);
 
     /** 조건에 맞는 이력을 한 쪽씩 조회한다. */
-    AccessHistPageResponse selectAccessHistList(AccessHistSearchRequest request);
+    AccessHistPageResponse<AccessHistResponse> selectAccessHistList(AccessHistSearchRequest request);
 
     /**
-     * 조건에 맞는 이력 전체를 엑셀(.xlsx) 바이트로 만든다.
+     * 조건에 맞는 이력 전체를 엑셀(.xlsx) 로 만든다.
      * 화면에 보이는 쪽이 아니라 조건에 맞는 전부를 담는다.
      */
-    byte[] selectAccessHistExcel(AccessHistSearchRequest request);
+    AccessHistExcel selectAccessHistExcel(AccessHistSearchRequest request);
 }

@@ -44,6 +44,9 @@ public class AccessHistVO implements Serializable {
     /** 로그인결과 (S:성공, F:실패) */
     private String loginRsltCd;
 
+    /** 인증단계 (01:1차 인증, 02:2차 인증) */
+    private String vrfcStepCd;
+
     /** 로그인 실패사유 (성공이면 null) */
     private String failRsn;
 
@@ -133,6 +136,14 @@ public class AccessHistVO implements Serializable {
 
     public void setLoginRsltCd(String loginRsltCd) {
         this.loginRsltCd = loginRsltCd;
+    }
+
+    public String getVrfcStepCd() {
+        return vrfcStepCd;
+    }
+
+    public void setVrfcStepCd(String vrfcStepCd) {
+        this.vrfcStepCd = vrfcStepCd;
     }
 
     public String getFailRsn() {

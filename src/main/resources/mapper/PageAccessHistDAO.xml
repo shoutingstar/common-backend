@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.accesshist.dao.PageAccessHistDAO">
+
+    <resultMap id="histResultMap" type="PageAccessHistVO">
+        <id     property="pageAccessHistId" column="page_access_hist_id"/>
+        <result property="accessDt"         column="access_dt"/>
+        <result property="menuNm"           column="menu_nm"/>
+        <result property="pageNm"           column="page_nm"/>
+        <result property="pageUrl"          column="page_url"/>
+        <result property="userId"           column="user_id"/>
+        <result property="authCd"           column="auth_cd"/>
+        <result property="authNm"           column="auth_nm"/>
+        <result property="loginId"          column="login_id"/>
+        <result property="userNm"           column="user_nm"/>
+        <result property="deptNm"           column="dept_nm"/>
+        <result property="accessIp"         column="access_ip"/>
+        <result property="accessRsltCd"     column="access_rslt_cd"/>
+        <result property="failRsn"          column="fail_rsn"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="PageAccessHistVO"
+            useGeneratedKeys="true" keyProperty="pageAccessHistId" keyColumn="page_access_hist_id">
+        INSERT INTO cmn_page_access_hist (
+               menu_nm, page_nm, page_url, user_id, auth_cd,
+               login_id, user_nm, dept_nm, access_ip, access_rslt_cd,
+               fail_rsn)
+        VALUES (#{menuNm}, #{pageNm}, #{pageUrl}, #{userId}, #{authCd},
+                #{loginId}, #{userNm}, #{deptNm}, #{accessIp}, #{accessRsltCd},
+                #{failRsn})
+    </insert>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromDt != null">
+                AND h.access_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND h.access_dt &lt;= #{toDt}
+            </if>
+            <if test="authCd != null">
+                AND h.auth_cd = #{authCd}
+            </if>
+            <if test="rsltCd != null">
+                AND h.access_rslt_cd = #{rsltCd}
+            </if>
+        </where>
+    </sql>
+
+    <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
+    <select id="selectList" resultMap="histResultMap">
+        SELECT h.page_access_hist_id, h.access_dt, h.menu_nm, h.page_nm, h.page_url,
+               h.user_id, h.auth_cd, h.login_id, h.user_nm, h.dept_nm,
+               h.access_ip, h.access_rslt_cd, h.fail_rsn,
+               a.auth_nm
+          FROM cmn_page_access_hist h
+          LEFT JOIN cmn_authority a ON a.auth_cd = h.auth_cd
+        <include refid="searchWhere"/>
+         ORDER BY h.access_dt DESC, h.page_access_hist_id DESC
+        <if test="limit != null">
+         LIMIT #{limit} OFFSET #{offset}
+        </if>
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_page_access_hist h
+        <include refid="searchWhere"/>
+    </select>
+
+</mapper>

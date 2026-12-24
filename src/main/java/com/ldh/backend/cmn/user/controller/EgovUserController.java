@@ -18,6 +18,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.ldh.backend.cmn.accesshist.annotation.PrvcAccess;
+import com.ldh.backend.cmn.accesshist.util.AccessHistCode;
+import com.ldh.backend.cmn.accesshist.util.PrvcAccessContext;
+import com.ldh.backend.cmn.accesshist.util.PrvcSubject;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
 import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
@@ -46,27 +50,40 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/users")
 public class EgovUserController {
 
+    /** 이 API 들을 쓰는 화면 (cmn_program.program_url). 개인정보 접속이력에 메뉴 이름으로 남는다. */
+    private static final String ACCOUNT_PAGE = "/system/user";
+    private static final String MENU_PAGE = "/system/menu";
+
     private final EgovUserService userService;
 
     public EgovUserController(EgovUserService userService) {
         this.userService = userService;
     }
 
+    /** 메뉴관리 > 사용자 권한 탭에 쓰는 전체 목록. */
     @GetMapping
+    @PrvcAccess(pageUrl = MENU_PAGE, type = AccessHistCode.PRCS_READ)
     public List<UserResponse> users() {
-        return userService.selectUserList();
+        List<UserResponse> users = userService.selectUserList();
+        PrvcAccessContext.record(users.size(),
+                users.stream().map(user -> PrvcSubject.label(user.userNm(), user.loginId())).toList());
+        return users;
     }
 
     /** 사용자 계정 관리: 조건에 맞는 목록 한 쪽. */
     @GetMapping("/accounts")
+    @PrvcAccess(pageUrl = ACCOUNT_PAGE, type = AccessHistCode.PRCS_READ)
     public UserAccountPageResponse accounts(
             @RequestParam(required = false) String authCd,
             @RequestParam(required = false) String acntSttsCd,
             @RequestParam(required = false) String loginId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return userService.selectAccountList(
+        UserAccountPageResponse response = userService.selectAccountList(
                 new UserAccountSearchRequest(authCd, acntSttsCd, loginId, page, size));
+        PrvcAccessContext.record(response.content().size(), response.content().stream()
+                .map(user -> PrvcSubject.label(user.userNm(), user.loginId())).toList());
+        return response;
     }
 
     /** 사용자 계정 관리: 고를 수 있는 계정상태 (코드 → 한글명). */
@@ -77,6 +94,7 @@ public class EgovUserController {
 
     /** 사용자 계정 관리: 권한·직위·부서·계정상태 수정. */
     @PutMapping("/{userId}/account")
+    @PrvcAccess(pageUrl = ACCOUNT_PAGE, type = AccessHistCode.PRCS_UPDATE)
     public UserAccountResponse updateAccount(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long adminUserId,
             @PathVariable Long userId,
@@ -140,6 +158,7 @@ public class EgovUserController {
 
     /** 사용자에게 권한을 부여한다. */
     @PutMapping("/{userId}/authority")
+    @PrvcAccess(pageUrl = MENU_PAGE, type = AccessHistCode.PRCS_UPDATE)
     public UserResponse grantAuthority(@PathVariable Long userId,
             @Valid @RequestBody UserAuthorityRequest request) {
         return userService.updateUserAuthority(userId, request.authCd());
@@ -147,6 +166,7 @@ public class EgovUserController {
 
     /** 사용자의 소속 부서를 지정한다. deptId 를 비워 보내면 부서 미지정이 된다. */
     @PutMapping("/{userId}/dept")
+    @PrvcAccess(pageUrl = MENU_PAGE, type = AccessHistCode.PRCS_UPDATE)
     public UserResponse setDept(@PathVariable Long userId, @RequestBody UserDeptRequest request) {
         return userService.updateUserDept(userId, request.deptId());
     }
