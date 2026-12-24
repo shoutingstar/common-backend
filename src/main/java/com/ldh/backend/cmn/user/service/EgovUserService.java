@@ -13,7 +13,7 @@ import com.ldh.backend.cmn.user.dto.UserAccountResponse;
 import com.ldh.backend.cmn.user.dto.UserAccountSearchRequest;
 import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
-import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+import com.ldh.backend.cmn.util.ImageStore.StoredImage;
 
 /** 사용자 관리 서비스 인터페이스. 사용자 조회·권한 부여와 마이페이지를 담당한다. */
 public interface EgovUserService {

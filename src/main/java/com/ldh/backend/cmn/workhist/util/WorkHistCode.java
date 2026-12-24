@@ -22,6 +22,7 @@ public final class WorkHistCode {
     public static final String INFO_WORK_AUTH = "11";
     public static final String INFO_USE_APLY = "12";
     public static final String INFO_ADMINIST_CODE = "13";
+    public static final String INFO_BANNER = "14";
 
     /** 업무유형 */
     public static final String TYPE_CREATE = "C";
@@ -48,7 +49,8 @@ public final class WorkHistCode {
             Map.entry(INFO_HIST, "이력"),
             Map.entry(INFO_WORK_AUTH, "업무권한"),
             Map.entry(INFO_USE_APLY, "이용신청"),
-            Map.entry(INFO_ADMINIST_CODE, "행정코드"));
+            Map.entry(INFO_ADMINIST_CODE, "행정코드"),
+            Map.entry(INFO_BANNER, "배너"));
 
     private static final Map<String, String> TYPE_NAMES = Map.of(
             TYPE_CREATE, "등록",

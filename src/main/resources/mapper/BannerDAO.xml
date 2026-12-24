@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.banner.dao.BannerDAO">
+
+    <resultMap id="bannerResultMap" type="BannerVO">
+        <id     property="bannerId"   column="banner_id"/>
+        <result property="bannerNm"   column="banner_nm"/>
+        <result property="linkUrl"    column="link_url"/>
+        <result property="imgPath"    column="img_path"/>
+        <result property="bannerDc"   column="banner_dc"/>
+        <result property="bannerOrdr" column="banner_ordr"/>
+        <result property="bgngDe"     column="bgng_de"/>
+        <result property="endDe"      column="end_de"/>
+        <result property="useYn"      column="use_yn"/>
+        <result property="regDt"      column="reg_dt"/>
+        <result property="updDt"      column="upd_dt"/>
+    </resultMap>
+
+    <sql id="bannerColumns">
+        banner_id, banner_nm, link_url, img_path, banner_dc, banner_ordr,
+        bgng_de, end_de, use_yn, reg_dt, upd_dt
+    </sql>
+
+    <select id="selectAll" resultMap="bannerResultMap">
+        SELECT <include refid="bannerColumns"/>
+          FROM cmn_banner
+         ORDER BY banner_ordr, banner_id
+    </select>
+
+    <!-- BannerStatus.SHOWING 과 같은 조건이다. 한쪽을 고치면 다른 쪽도 고친다. -->
+    <select id="selectShowing" resultMap="bannerResultMap">
+        SELECT <include refid="bannerColumns"/>
+          FROM cmn_banner
+         WHERE use_yn = 'Y'
+           AND (bgng_de IS NULL OR bgng_de &lt;= #{today})
+           AND (end_de IS NULL OR end_de &gt;= #{today})
+         ORDER BY banner_ordr, banner_id
+    </select>
+
+    <select id="selectById" resultMap="bannerResultMap">
+        SELECT <include refid="bannerColumns"/>
+          FROM cmn_banner
+         WHERE banner_id = #{bannerId}
+    </select>
+
+    <insert id="insert" parameterType="BannerVO"
+            useGeneratedKeys="true" keyProperty="bannerId" keyColumn="banner_id">
+        INSERT INTO cmn_banner (banner_nm, link_url, img_path, banner_dc, banner_ordr,
+                                bgng_de, end_de, use_yn)
+        VALUES (#{bannerNm}, #{linkUrl}, #{imgPath}, #{bannerDc}, #{bannerOrdr},
+                #{bgngDe}, #{endDe}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="BannerVO">
+        UPDATE cmn_banner
+           SET banner_nm   = #{bannerNm},
+               link_url    = #{linkUrl},
+               img_path    = #{imgPath},
+               banner_dc   = #{bannerDc},
+               banner_ordr = #{bannerOrdr},
+               bgng_de     = #{bgngDe},
+               end_de      = #{endDe},
+               use_yn      = #{useYn},
+               upd_dt      = CURRENT_TIMESTAMP
+         WHERE banner_id = #{bannerId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_banner
+         WHERE banner_id = #{bannerId}
+    </delete>
+
+</mapper>

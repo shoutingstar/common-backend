@@ -35,7 +35,7 @@ import com.ldh.backend.cmn.user.dto.UserDeptRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
-import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+import com.ldh.backend.cmn.util.ImageStore.StoredImage;
 import com.ldh.backend.cmn.util.ClientIpUtil;
 import com.ldh.backend.cmn.workhist.annotation.WorkHist;
 import com.ldh.backend.cmn.workhist.util.WorkHistCode;

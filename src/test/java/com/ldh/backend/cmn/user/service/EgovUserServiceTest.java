@@ -24,7 +24,7 @@ import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
 import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
-import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+import com.ldh.backend.cmn.util.ImageStore.StoredImage;
 
 /** 마이페이지(내 정보 수정·비밀번호 변경·프로필 사진)를 인메모리 H2 로 확인한다. */
 @SpringBootTest

@@ -1,4 +1,4 @@
-package com.ldh.backend.cmn.user.util;
+package com.ldh.backend.cmn.util;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,7 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.ldh.backend.cmn.exception.BadRequestException;
 
 /**
- * 프로필 사진 파일 저장소. app.upload.root 폴더 아래 profile/ 에 둔다.
+ * 올린 그림 파일 저장소. app.upload.root 아래 기능별 폴더(profile/, banner/)에 둔다.
  *
  * <p>업로드는 사용자가 서버에 파일을 남기는 일이라 다음을 지킨다.</p>
  * <ul>
@@ -31,23 +31,20 @@ import com.ldh.backend.cmn.exception.BadRequestException;
  * </ul>
  */
 @Component
-public class ProfileImageStore {
+public class ImageStore {
 
-    private static final Logger log = LoggerFactory.getLogger(ProfileImageStore.class);
-
-    /** 사진을 둘 하위 폴더. */
-    private static final String SUB_DIR = "profile";
+    private static final Logger log = LoggerFactory.getLogger(ImageStore.class);
 
     /** 2MB. spring.servlet.multipart.max-file-size 와 맞춰 둔다. */
     private static final long MAX_BYTES = 2L * 1024 * 1024;
 
     private final Path root;
 
-    public ProfileImageStore(@Value("${app.upload.root:./upload}") String uploadRoot) {
+    public ImageStore(@Value("${app.upload.root:./upload}") String uploadRoot) {
         this.root = Path.of(uploadRoot).toAbsolutePath().normalize();
     }
 
-    /** 저장한 사진 한 장. */
+    /** 저장한 그림 한 장. */
     public record StoredImage(byte[] bytes, String contentType) {
     }
 
@@ -68,24 +65,25 @@ public class ProfileImageStore {
     }
 
     /**
-     * 사진을 저장하고 업로드 루트 기준 상대경로를 돌려준다.
+     * 그림을 저장하고 업로드 루트 기준 상대경로를 돌려준다.
      *
-     * @param userId 사진 주인 (파일명에 넣어 두면 나중에 찾기 쉽다)
-     * @param file   올라온 파일
+     * @param subDir     둘 하위 폴더. 코드에 적은 값만 넘긴다. 사용자가 보낸 값을 넘기지 않는다.
+     * @param namePrefix 파일명 앞에 붙일 값. 나중에 찾기 쉽게 하려는 것이다. 역시 서버가 정한 값만 넘긴다.
+     * @param file       올라온 파일
      */
-    public String save(Long userId, MultipartFile file) {
+    public String save(String subDir, String namePrefix, MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new BadRequestException("사진 파일이 없습니다.");
+            throw new BadRequestException("이미지 파일이 없습니다.");
         }
         if (file.getSize() > MAX_BYTES) {
-            throw new BadRequestException("사진은 2MB 까지 올릴 수 있습니다.");
+            throw new BadRequestException("이미지는 2MB 까지 올릴 수 있습니다.");
         }
 
         byte[] bytes;
         try {
             bytes = file.getBytes();
         } catch (IOException e) {
-            throw new BadRequestException("사진을 읽지 못했습니다.");
+            throw new BadRequestException("이미지를 읽지 못했습니다.");
         }
 
         // 보내온 Content-Type 이 아니라 실제 내용으로 판정한다.
@@ -95,8 +93,8 @@ public class ProfileImageStore {
         }
 
         // 파일명은 서버가 짓는다. 올린 쪽 파일명은 쓰지 않는다.
-        String fileName = userId + "-" + UUID.randomUUID() + "." + type.extension;
-        String relativePath = SUB_DIR + "/" + fileName;
+        String fileName = namePrefix + "-" + UUID.randomUUID() + "." + type.extension;
+        String relativePath = subDir + "/" + fileName;
 
         Path target = resolveInsideRoot(relativePath);
         try {
@@ -104,22 +102,22 @@ public class ProfileImageStore {
             // 이름이 UUID 라 겹칠 일이 없다. CREATE_NEW 로 두면 만에 하나 겹쳐도 덮어쓰지 않고 실패한다.
             Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
         } catch (IOException e) {
-            log.error("프로필 사진을 저장하지 못했다. path={}", target, e);
+            log.error("그림을 저장하지 못했다. path={}", target, e);
             throw new UncheckedIOException(e);
         }
 
-        log.debug("프로필 사진 저장. userId={}, path={}", userId, relativePath);
+        log.debug("그림 저장. path={}", relativePath);
         return relativePath;
     }
 
-    /** 저장된 사진을 읽는다. 파일이 없으면 null. */
+    /** 저장된 그림을 읽는다. 파일이 없으면 null. */
     public StoredImage read(String relativePath) {
         if (relativePath == null || relativePath.isBlank()) {
             return null;
         }
         Path target = resolveInsideRoot(relativePath);
         if (!Files.isRegularFile(target)) {
-            log.warn("DB 에는 있는데 사진 파일이 없다. path={}", relativePath);
+            log.warn("DB 에는 있는데 그림 파일이 없다. path={}", relativePath);
             return null;
         }
         try {
@@ -128,12 +126,12 @@ public class ProfileImageStore {
             // 저장할 때 걸렀으므로 보통 null 이 아니다. 만약을 대비해 기본값을 둔다.
             return new StoredImage(bytes, type != null ? type.contentType : "application/octet-stream");
         } catch (IOException e) {
-            log.error("프로필 사진을 읽지 못했다. path={}", target, e);
+            log.error("그림을 읽지 못했다. path={}", target, e);
             throw new UncheckedIOException(e);
         }
     }
 
-    /** 바꿔치기한 뒤 옛 사진을 지운다. 실패해도 본 작업을 막지는 않는다. */
+    /** 바꿔치기한 뒤 옛 그림을 지운다. 실패해도 본 작업을 막지는 않는다. */
     public void deleteQuietly(String relativePath) {
         if (relativePath == null || relativePath.isBlank()) {
             return;
@@ -141,7 +139,7 @@ public class ProfileImageStore {
         try {
             Files.deleteIfExists(resolveInsideRoot(relativePath));
         } catch (IOException | BadRequestException e) {
-            log.warn("옛 프로필 사진을 지우지 못했다. path={}", relativePath, e);
+            log.warn("그림을 지우지 못했다. path={}", relativePath, e);
         }
     }
 

@@ -32,8 +32,8 @@ import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
-import com.ldh.backend.cmn.user.util.ProfileImageStore;
-import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+import com.ldh.backend.cmn.util.ImageStore;
+import com.ldh.backend.cmn.util.ImageStore.StoredImage;
 import com.ldh.backend.cmn.user.vo.UserVO;
 import com.ldh.backend.cmn.workauth.dao.WorkAuthDAO;
 import com.ldh.backend.cmn.workhist.util.WorkHistContext;
@@ -43,6 +43,9 @@ import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 @Transactional(readOnly = true)
 public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements EgovUserService {
 
+    /** 프로필 사진을 둘 하위 폴더. */
+    private static final String PROFILE_DIR = "profile";
+
     private final UserDAO userDAO;
     private final AuthorityDAO authorityDAO;
     private final DeptDAO deptDAO;
@@ -51,12 +54,12 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     // 비밀번호를 바꾸면 기존 토큰을 끊어야 해서 로그인 기능의 DAO 를 함께 쓴다.
     private final AuthTokenDAO authTokenDAO;
     private final PasswordEncoder passwordEncoder;
-    private final ProfileImageStore profileImageStore;
+    private final ImageStore imageStore;
     private final EgovAuthChgHistService authChgHistService;
 
     public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, DeptDAO deptDAO,
             JbpsDAO jbpsDAO, WorkAuthDAO workAuthDAO, AuthTokenDAO authTokenDAO,
-            PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore,
+            PasswordEncoder passwordEncoder, ImageStore imageStore,
             EgovAuthChgHistService authChgHistService) {
         this.userDAO = userDAO;
         this.authorityDAO = authorityDAO;
@@ -65,7 +68,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         this.workAuthDAO = workAuthDAO;
         this.authTokenDAO = authTokenDAO;
         this.passwordEncoder = passwordEncoder;
-        this.profileImageStore = profileImageStore;
+        this.imageStore = imageStore;
         this.authChgHistService = authChgHistService;
     }
 
@@ -163,10 +166,10 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         UserVO user = getUserOrThrow(userId);
         String oldPath = user.getProflImgPath();
 
-        String newPath = profileImageStore.save(userId, file);
+        String newPath = imageStore.save(PROFILE_DIR, String.valueOf(userId), file);
         userDAO.updateProfileImage(userId, newPath);
         // 저장에 성공한 뒤에 옛 파일을 지운다. 순서를 바꾸면 실패했을 때 사진이 사라진다.
-        profileImageStore.deleteQuietly(oldPath);
+        imageStore.deleteQuietly(oldPath);
 
         leaveaTrace("profile image updated: userId=" + userId);
         return MyProfileResponse.from(getUserOrThrow(userId));
@@ -174,7 +177,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     @Override
     public StoredImage selectProfileImage(Long userId) {
-        return profileImageStore.read(getUserOrThrow(userId).getProflImgPath());
+        return imageStore.read(getUserOrThrow(userId).getProflImgPath());
     }
 
     @Override

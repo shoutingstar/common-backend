@@ -26,7 +26,7 @@ spring:
           timeout: 5000
           writetimeout: 5000
 
-  # 프로필 사진 업로드 크기 제한. 서버가 먼저 끊어 준다.
+  # 이미지(프로필 사진·배너) 업로드 크기 제한. 서버가 먼저 끊어 준다.
   servlet:
     multipart:
       max-file-size: 2MB
@@ -78,7 +78,7 @@ app:
     from: ${MAIL_FROM:}
     from-name: ${MAIL_FROM_NAME:공통 기반}
   upload:
-    # 프로필 사진을 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
+    # 올린 이미지(프로필 사진·배너)를 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
     root: ${UPLOAD_ROOT:./upload}
   holiday:
     # 공공데이터포털 "특일 정보"(한국천문연구원). 법정공휴일을 해마다 받아 오는 데 쓴다.
