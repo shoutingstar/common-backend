@@ -3,7 +3,9 @@ package com.ldh.backend.cmn.accesshist.util;
 import java.util.List;
 
 import com.ldh.backend.cmn.accesshist.dto.AccessHistResponse;
+import com.ldh.backend.cmn.accesshist.dto.AccessStatsRow;
 import com.ldh.backend.cmn.accesshist.dto.PageAccessHistResponse;
+import com.ldh.backend.cmn.accesshist.dto.PageStatsRow;
 import com.ldh.backend.cmn.accesshist.dto.PrvcAccessHistResponse;
 
 /** 이력별 엑셀 열 구성. 화면 그리드와 같은 차례로 둔다. 순번은 AccessHistExcelWriter 가 붙인다. */
@@ -56,6 +58,19 @@ public final class AccessHistExcelColumns {
                     h -> PrvcSubject.summary(h.trgtList(), CELL_MAX_LENGTH)),
             new AccessHistExcelColumn<>(GROUP_PRCS, "처리 결과", 12, PrvcAccessHistResponse::prcsRsltNm),
             new AccessHistExcelColumn<>(GROUP_PRCS, "실패 사유", 30, PrvcAccessHistResponse::failRsn));
+
+    public static final List<AccessHistExcelColumn<AccessStatsRow>> LOGIN_STATS = List.of(
+            AccessHistExcelColumn.of("구간", 14, AccessStatsRow::label),
+            AccessHistExcelColumn.of("로그인 성공", 12, AccessStatsRow::successCnt),
+            AccessHistExcelColumn.of("로그인 실패", 12, AccessStatsRow::failCnt),
+            AccessHistExcelColumn.of("접속자 수", 12, AccessStatsRow::userCnt));
+
+    public static final List<AccessHistExcelColumn<PageStatsRow>> PAGE_STATS = List.of(
+            AccessHistExcelColumn.of("페이지명", 20, PageStatsRow::pageNm),
+            AccessHistExcelColumn.of("메뉴", 28, PageStatsRow::menuNm),
+            AccessHistExcelColumn.of("이용 횟수", 12, PageStatsRow::accessCnt),
+            AccessHistExcelColumn.of("이용자 수", 12, PageStatsRow::userCnt),
+            AccessHistExcelColumn.of("접근 거부", 12, PageStatsRow::denyCnt));
 
     private AccessHistExcelColumns() {
     }

@@ -77,7 +77,7 @@ backend/
 | `cmn/code/` | 공통코드·상세코드 관리, 코드 이름 조회 | `/api/codes/**` |
 | `cmn/bbs/` | 게시판(공지사항·자유게시판), 첨부파일 | `/api/notices/**`, `/api/boards/**` |
 | `cmn/stplat/` | 약관 버전 관리, 가입·로그인할 때 동의 받기, 동의 이력 | `/api/stplats/**` |
-| `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
+| `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 접속통계, 엑셀 다운로드 | `/api/access-hist/**`, `/api/access-stats/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
@@ -110,6 +110,7 @@ backend/
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
+| `cmn/accesshist/dao/AccessStatsDAO.java` | `cmn_access_hist`, `cmn_page_access_hist` (세기만 한다) | `resources/mapper/AccessStatsDAO.xml` |
 | `cmn/workhist/dao/UserWorkHistDAO.java` | `cmn_user_work_hist` | `resources/mapper/UserWorkHistDAO.xml` |
 | `cmn/workhist/dao/AdminWorkHistDAO.java` | `cmn_admin_work_hist` | `resources/mapper/AdminWorkHistDAO.xml` |
 
@@ -288,6 +289,15 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   쓰지 않게 된 부서는 `use_yn` 을 `N` 으로 둔다.
 - 사용자의 부서 지정은 `PUT /api/users/{userId}/dept` 다. `deptId` 를 `null` 로 보내면
   부서 미지정으로 되돌린다. 비우는 것은 허용하고, 값을 줬다면 있는 부서여야 한다.
+
+### 접속통계 규칙
+
+- 통계는 저장하지 않고 조회할 때 이력에서 센다. 이력을 지우면 통계도 함께 사라진다.
+- **구간 이름은 `AccessStatsUnit` 과 `AccessStatsDAO.xml` 의 `TO_CHAR` 형식이 같아야 한다.** 어긋나면 오류 없이 0 으로 나온다.
+- 기록이 없는 구간은 서비스가 0 으로 채운다. 빠뜨리면 그래프에서 쉬는 날이 사라져 매일 접속한 것처럼 보인다.
+- 전체 접속자 수는 구간의 합으로 구하지 않고 따로 센다. 같은 사람이 여러 구간에 있기 때문이다.
+- 화면은 `page_url` 로 묶고 대소문자와 끝의 `/` 는 가리지 않는다. 이름은 가장 최근 기록의 것을 쓴다.
+- 응답에 아이디·이름을 담지 않는다. 담게 되면 `@PrvcAccess` 를 붙인다.
 
 ### 업무 이력 규칙
 

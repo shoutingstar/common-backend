@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.accesshist.dao.AccessStatsDAO">
+
+    <resultMap id="loginStatsMap" type="AccessStatsVO">
+        <result property="label"      column="label"/>
+        <result property="successCnt" column="success_cnt"/>
+        <result property="failCnt"    column="fail_cnt"/>
+        <result property="userCnt"    column="user_cnt"/>
+    </resultMap>
+
+    <resultMap id="pageStatsMap" type="PageStatsVO">
+        <result property="pageUrl"   column="page_url"/>
+        <result property="pageNm"    column="page_nm"/>
+        <result property="menuNm"    column="menu_nm"/>
+        <result property="accessCnt" column="access_cnt"/>
+        <result property="userCnt"   column="user_cnt"/>
+        <result property="denyCnt"   column="deny_cnt"/>
+    </resultMap>
+
+    <!-- 형식은 AccessStatsUnit 의 구간 이름과 같아야 한다. 날짜는 접속 시간대(서버 시간대)로 가른다. -->
+    <sql id="label">
+        <choose>
+            <when test="unit.name() == 'DAY'">TO_CHAR(h.login_dt, 'YYYY-MM-DD')</when>
+            <when test="unit.name() == 'MONTH'">TO_CHAR(h.login_dt, 'YYYY-MM')</when>
+            <otherwise>TO_CHAR(h.login_dt, 'HH24') || '시'</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="loginCounts">
+        COUNT(CASE WHEN h.login_rslt_cd = 'S' THEN 1 END) AS success_cnt,
+        COUNT(CASE WHEN h.login_rslt_cd = 'F' THEN 1 END) AS fail_cnt,
+        COUNT(DISTINCT CASE WHEN h.login_rslt_cd = 'S' THEN h.user_id END) AS user_cnt
+          FROM cmn_access_hist h
+         WHERE h.login_dt &gt;= #{fromDt}
+           AND h.login_dt &lt;= #{toDt}
+    </sql>
+
+    <select id="selectLoginStats" resultMap="loginStatsMap">
+        SELECT <include refid="label"/> AS label, <include refid="loginCounts"/>
+         GROUP BY <include refid="label"/>
+    </select>
+
+    <select id="selectLoginTotal" resultMap="loginStatsMap">
+        SELECT <include refid="loginCounts"/>
+    </select>
+
+    <!-- 라우터가 같은 화면으로 보는 것(대소문자, 끝의 /)은 한 화면으로 센다. 이름은 가장 최근 기록의 것이다. -->
+    <select id="selectPageStats" resultMap="pageStatsMap">
+        SELECT n.page_url, n.page_nm, n.menu_nm, g.access_cnt, g.user_cnt, g.deny_cnt
+          FROM (SELECT MAX(h.page_access_hist_id) AS last_id,
+                       COUNT(CASE WHEN h.access_rslt_cd = 'S' THEN 1 END) AS access_cnt,
+                       COUNT(DISTINCT CASE WHEN h.access_rslt_cd = 'S' THEN h.user_id END) AS user_cnt,
+                       COUNT(CASE WHEN h.access_rslt_cd = 'F' THEN 1 END) AS deny_cnt
+                  FROM cmn_page_access_hist h
+                 WHERE h.access_dt &gt;= #{fromDt}
+                   AND h.access_dt &lt;= #{toDt}
+                 GROUP BY LOWER(TRIM(TRAILING '/' FROM h.page_url))) g
+          JOIN cmn_page_access_hist n ON n.page_access_hist_id = g.last_id
+         ORDER BY g.access_cnt DESC, g.deny_cnt DESC, n.page_nm, n.page_url
+    </select>
+
+</mapper>

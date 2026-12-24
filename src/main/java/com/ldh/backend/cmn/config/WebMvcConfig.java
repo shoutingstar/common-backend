@@ -70,6 +70,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/depts/**",
                         "/api/jbps/**",
                         "/api/access-hist/**",
+                        "/api/access-stats/**",
                         "/api/work-hist/**",
                         "/api/work-auths/**",
                         "/api/auth-hist/**",

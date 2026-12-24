@@ -659,6 +659,22 @@ UPDATE cmn_user
 - **재동의는 화면에서만 막는다.** 동의하지 않은 사람이 API 를 직접 부르는 것까지는 막지 않는다.
 - 이미 동의한 선택 약관을 거두는 화면은 없다.
 
+## 접속통계
+
+경로는 `/system/access-stats`, 관리자 전용이다. [접속이력](#접속이력조회)을 세어 보여 준다. 통계용 테이블은 따로 없다.
+
+| 탭 | 세는 테이블 | 나오는 숫자 |
+| --- | --- | --- |
+| 기간별 접속 | `cmn_access_hist` | 일별·월별·시간대별 로그인 성공·실패 횟수, 접속자 수 |
+| 화면별 이용 | `cmn_page_access_hist` | 화면마다 연 횟수, 이용자 수, 접근 거부 횟수 |
+
+- **접속자 수**는 로그인에 성공한 서로 다른 사람의 수다. 이틀 접속한 사람은 전체에서 한 명으로 세므로 날짜별 수를 더한 값과 다르다.
+- 기록이 없는 날·달·시간도 0 으로 나온다. 화면별 이용에는 한 번도 열지 않은 화면이 나오지 않는다.
+- 시간대별은 기간 안의 모든 날을 합친 값이다.
+- 접근 거부는 권한이 없어 막힌 횟수이고 이용 횟수에 들어가지 않는다.
+- 기간은 꼭 있어야 한다. 일별은 1년(366일), 월별은 10년(120달)까지다.
+- 누구인지는 내려 주지 않아 개인정보 접속이력에 남지 않는다. 엑셀을 내려받은 일은 관리자 업무이력에 남는다.
+
 ## 게시판
 
 **공지사항** (`/notice`)과 **자유게시판** (`/board`) 둘이다. 전자정부 공통컴포넌트의 게시판(`COMTNBBS`)을 토대로 했다.
@@ -802,6 +818,8 @@ UPDATE cmn_use_aply_hist
 | GET | `/api/access-hist/excel?fromDe=&toDe=&authCd=&rslt=` | 관리자 | 로그인 이력 엑셀(.xlsx) 다운로드 |
 | GET | `/api/access-hist/page`, `/api/access-hist/page/excel` | 관리자 | 페이지 접속이력 조회·엑셀 (조건은 위와 같다) |
 | GET | `/api/access-hist/prvc`, `/api/access-hist/prvc/excel` | 관리자 | 개인정보 접속이력 조회·엑셀 (조건은 위와 같다) |
+| GET | `/api/access-stats/login?unit=DAY\|MONTH\|HOUR&fromDe=&toDe=`, `/api/access-stats/login/excel` | 관리자 | 기간별 접속통계 조회·엑셀 |
+| GET | `/api/access-stats/page?fromDe=&toDe=`, `/api/access-stats/page/excel` | 관리자 | 화면별 이용통계 조회·엑셀 |
 | GET | `/api/work-hist/user?fromDe=&toDe=&authCd=&page=&size=`, `/api/work-hist/user/excel` | 관리자 | 사용자 업무이력 조회·엑셀 |
 | GET | `/api/work-hist/admin?fromDe=&toDe=&rslt=&page=&size=`, `/api/work-hist/admin/excel` | 관리자 | 관리자 업무이력 조회·엑셀 |
 | GET | `/api/auth-hist/use-aply?fromDe=&toDe=&authCd=&rslt=&page=&size=`, `/api/auth-hist/use-aply/excel` | 관리자 | 이용신청이력 조회·엑셀 (`rslt`: W 대기, A 승인, R 반려) |

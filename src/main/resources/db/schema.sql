@@ -1339,3 +1339,21 @@ SELECT 'ADMIN', m.menu_id
  WHERE m.menu_nm = '약관관리'
    AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
                     WHERE x.auth_cd = 'ADMIN' AND x.menu_id = m.menu_id);
+
+INSERT INTO cmn_program (program_nm, program_url, program_dc)
+SELECT '접속통계', '/system/access-stats', '기간별 접속과 화면별 이용 통계 화면'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_program WHERE program_url = '/system/access-stats');
+
+INSERT INTO cmn_menu (upper_menu_id, program_id, menu_nm, menu_ordr, menu_dc)
+SELECT (SELECT menu_id FROM cmn_menu WHERE menu_nm = '시스템관리' AND upper_menu_id IS NULL),
+       (SELECT program_id FROM cmn_program WHERE program_url = '/system/access-stats'),
+       '접속통계', 15, '기간별 접속, 화면별 이용 통계'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_menu WHERE menu_nm = '접속통계');
+
+-- 접속통계는 관리자만 본다.
+INSERT INTO cmn_menu_authority (auth_cd, menu_id)
+SELECT 'ADMIN', m.menu_id
+  FROM cmn_menu m
+ WHERE m.menu_nm = '접속통계'
+   AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
+                    WHERE x.auth_cd = 'ADMIN' AND x.menu_id = m.menu_id);
