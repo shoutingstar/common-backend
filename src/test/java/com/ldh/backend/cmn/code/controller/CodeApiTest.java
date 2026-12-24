@@ -34,6 +34,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ldh.backend.cmn.accesshist.util.AccessHistCode;
 import com.ldh.backend.cmn.administcode.util.AdministCodeType;
 import com.ldh.backend.cmn.authhist.util.AuthHistCode;
+import com.ldh.backend.cmn.bbs.util.BbsCode;
 import com.ldh.backend.cmn.code.util.CodeNames;
 import com.ldh.backend.cmn.holiday.util.HolidayCode;
 import com.ldh.backend.cmn.inquiry.util.InquiryStatus;
@@ -105,42 +106,42 @@ class CodeApiTest {
 
     @Test
     void 공통코드를_등록하고_그_밑에_상세코드를_등록한다() throws Exception {
-        send(admin, HttpMethod.POST, "/api/codes", code("BBS_SE", "게시판구분")).andExpect(status().isCreated())
+        send(admin, HttpMethod.POST, "/api/codes", code("SAMPLE_SE", "게시판구분")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.system").value(false))
                 .andExpect(jsonPath("$.detailCnt").value(0));
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("FREE", "자유", 2, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("FREE", "자유", 2, "Y"))
                 .andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("NOTICE", "공지", 1, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("NOTICE", "공지", 1, "Y"))
                 .andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("OLD", "옛것", 3, "N"))
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("OLD", "옛것", 3, "N"))
                 .andExpect(status().isCreated());
 
-        send(admin, HttpMethod.GET, "/api/codes/BBS_SE/details", null)
+        send(admin, HttpMethod.GET, "/api/codes/SAMPLE_SE/details", null)
                 .andExpect(jsonPath("$[*].dtlCd", contains("NOTICE", "FREE", "OLD")));
         // 선택란에는 사용하는 것만 나온다
-        send(user, HttpMethod.GET, "/api/codes/BBS_SE/names", null)
+        send(user, HttpMethod.GET, "/api/codes/SAMPLE_SE/names", null)
                 .andExpect(jsonPath("$[*].dtlNm", contains("공지", "자유")));
 
-        send(admin, HttpMethod.PUT, "/api/codes/BBS_SE/details/FREE", detail("FREE", "자유게시판", 0, "Y"))
+        send(admin, HttpMethod.PUT, "/api/codes/SAMPLE_SE/details/FREE", detail("FREE", "자유게시판", 0, "Y"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.dtlNm").value("자유게시판"));
-        Map<String, Object> off = code("BBS_SE", "게시판");
+        Map<String, Object> off = code("SAMPLE_SE", "게시판");
         off.put("useYn", "N");
-        send(admin, HttpMethod.PUT, "/api/codes/BBS_SE", off).andExpect(status().isOk())
+        send(admin, HttpMethod.PUT, "/api/codes/SAMPLE_SE", off).andExpect(status().isOk())
                 .andExpect(jsonPath("$.codeNm").value("게시판"))
                 .andExpect(jsonPath("$.detailCnt").value(3));
-        send(user, HttpMethod.GET, "/api/codes/BBS_SE/names", null).andExpect(jsonPath("$.length()").value(0));
+        send(user, HttpMethod.GET, "/api/codes/SAMPLE_SE/names", null).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
     void 상세코드가_남은_공통코드는_지울_수_없다() throws Exception {
-        send(admin, HttpMethod.POST, "/api/codes", code("BBS_SE", "게시판구분")).andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("A", "가", 1, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes", code("SAMPLE_SE", "게시판구분")).andExpect(status().isCreated());
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("A", "가", 1, "Y"))
                 .andExpect(status().isCreated());
 
-        send(admin, HttpMethod.DELETE, "/api/codes/BBS_SE", null).andExpect(status().isBadRequest());
-        send(admin, HttpMethod.DELETE, "/api/codes/BBS_SE/details/A", null).andExpect(status().isNoContent());
-        send(admin, HttpMethod.DELETE, "/api/codes/BBS_SE", null).andExpect(status().isNoContent());
-        send(admin, HttpMethod.GET, "/api/codes/BBS_SE/details", null).andExpect(status().isNotFound());
+        send(admin, HttpMethod.DELETE, "/api/codes/SAMPLE_SE", null).andExpect(status().isBadRequest());
+        send(admin, HttpMethod.DELETE, "/api/codes/SAMPLE_SE/details/A", null).andExpect(status().isNoContent());
+        send(admin, HttpMethod.DELETE, "/api/codes/SAMPLE_SE", null).andExpect(status().isNoContent());
+        send(admin, HttpMethod.GET, "/api/codes/SAMPLE_SE/details", null).andExpect(status().isNotFound());
     }
 
     @Test
@@ -149,16 +150,16 @@ class CodeApiTest {
         for (String bad : List.of("bbs", "1A", "A-B", "A/B", " ")) {
             send(admin, HttpMethod.POST, "/api/codes", code(bad, "이름")).andExpect(status().isBadRequest());
         }
-        send(admin, HttpMethod.POST, "/api/codes", code("BBS_SE", "게시판구분")).andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("A", "가", 1, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes", code("SAMPLE_SE", "게시판구분")).andExpect(status().isCreated());
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("A", "가", 1, "Y"))
                 .andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("A", "나", 1, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("A", "나", 1, "Y"))
                 .andExpect(status().isConflict());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("B", "나", 99999, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("B", "나", 99999, "Y"))
                 .andExpect(status().isBadRequest());
-        send(admin, HttpMethod.PUT, "/api/codes/BBS_SE/details/A", detail("B", "가", 1, "Y"))
+        send(admin, HttpMethod.PUT, "/api/codes/SAMPLE_SE/details/A", detail("B", "가", 1, "Y"))
                 .andExpect(status().isBadRequest());
-        send(admin, HttpMethod.PUT, "/api/codes/BBS_SE", code("OTHER", "이름")).andExpect(status().isBadRequest());
+        send(admin, HttpMethod.PUT, "/api/codes/SAMPLE_SE", code("OTHER", "이름")).andExpect(status().isBadRequest());
         send(admin, HttpMethod.POST, "/api/codes/NONE/details", detail("A", "가", 1, "Y"))
                 .andExpect(status().isNotFound());
     }
@@ -181,7 +182,7 @@ class CodeApiTest {
 
     @Test
     void 시스템코드_표시는_본문에_끼워_넣어도_버려진다() throws Exception {
-        Map<String, Object> body = code("BBS_SE", "게시판구분");
+        Map<String, Object> body = code("SAMPLE_SE", "게시판구분");
         body.put("sysYn", "Y");
         body.put("system", true);
         send(admin, HttpMethod.POST, "/api/codes", body).andExpect(jsonPath("$.system").value(false));
@@ -192,7 +193,7 @@ class CodeApiTest {
         send(user, HttpMethod.GET, "/api/codes/INQRY_STTS/names", null).andExpect(status().isOk());
         send(user, HttpMethod.GET, "/api/codes", null).andExpect(status().isForbidden());
         send(user, HttpMethod.GET, "/api/codes/INQRY_STTS/details", null).andExpect(status().isForbidden());
-        send(user, HttpMethod.POST, "/api/codes", code("BBS_SE", "이름")).andExpect(status().isForbidden());
+        send(user, HttpMethod.POST, "/api/codes", code("SAMPLE_SE", "이름")).andExpect(status().isForbidden());
         send(user, HttpMethod.PUT, "/api/codes/INQRY_STTS/details/01", detail("01", "이름", 1, "Y"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/codes/INQRY_STTS/names")).andExpect(status().isUnauthorized());
@@ -243,7 +244,8 @@ class CodeApiTest {
                 Map.entry("VRFC_STEP", constants(AccessHistCode.class, "STEP_")),
                 Map.entry("PRVC_PRCS_TYPE", constants(AccessHistCode.class, "PRCS_")),
                 Map.entry("WORK_INFO_SE", constants(WorkHistCode.class, "INFO_")),
-                Map.entry("WORK_TYPE", constants(WorkHistCode.class, "TYPE_")));
+                Map.entry("WORK_TYPE", constants(WorkHistCode.class, "TYPE_")),
+                Map.entry("BBS_SE", constants(BbsCode.class, "SE_")));
 
         Map<String, Set<String>> inDb = jdbcTemplate.queryForList(
                 "SELECT d.code_id, d.dtl_cd FROM cmn_code c JOIN cmn_code_detail d ON d.code_id = c.code_id"
@@ -272,13 +274,13 @@ class CodeApiTest {
 
     @Test
     void 등록한_일이_관리자_업무이력에_남는다() throws Exception {
-        send(admin, HttpMethod.POST, "/api/codes", code("BBS_SE", "게시판구분")).andExpect(status().isCreated());
-        send(admin, HttpMethod.POST, "/api/codes/BBS_SE/details", detail("A", "가", 1, "Y"))
+        send(admin, HttpMethod.POST, "/api/codes", code("SAMPLE_SE", "게시판구분")).andExpect(status().isCreated());
+        send(admin, HttpMethod.POST, "/api/codes/SAMPLE_SE/details", detail("A", "가", 1, "Y"))
                 .andExpect(status().isCreated());
 
         assertThat(jdbcTemplate.queryForList(
                 "SELECT work_cn FROM cmn_admin_work_hist WHERE login_id = 'codeadmin' ORDER BY 1", String.class))
-                .containsExactlyInAnyOrder("공통코드 등록: 게시판구분(BBS_SE)",
-                        "상세코드 등록: 게시판구분(BBS_SE) - 가(A)");
+                .containsExactlyInAnyOrder("공통코드 등록: 게시판구분(SAMPLE_SE)",
+                        "상세코드 등록: 게시판구분(SAMPLE_SE) - 가(A)");
     }
 }

@@ -29,8 +29,9 @@ spring:
   # 이미지(프로필 사진·배너·문의) 업로드 크기 제한. 서버가 먼저 끊어 준다.
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 4MB
+      # 게시판 첨부파일 기준(하나에 10MB, 5개). 그림은 ImageStore 가 2MB 로 따로 막는다.
+      max-file-size: 10MB
+      max-request-size: 52MB
 
   profiles:
     # PostgreSQL 없이 띄우려면 'h2' 로 바꾼다.
@@ -78,7 +79,7 @@ app:
     from: ${MAIL_FROM:}
     from-name: ${MAIL_FROM_NAME:공통 기반}
   upload:
-    # 올린 이미지(프로필 사진·배너·문의)를 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
+    # 올린 파일(프로필 사진·배너·문의 이미지, 게시판 첨부파일)를 둘 폴더. 운영에서는 영구 디스크 경로를 환경변수로 준다.
     root: ${UPLOAD_ROOT:./upload}
   holiday:
     # 공공데이터포털 "특일 정보"(한국천문연구원). 법정공휴일을 해마다 받아 오는 데 쓴다.

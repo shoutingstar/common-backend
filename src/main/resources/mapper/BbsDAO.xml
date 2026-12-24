@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.bbs.dao.BbsDAO">
+
+    <resultMap id="bbsResultMap" type="BbsVO">
+        <id     property="bbsId"    column="bbs_id"/>
+        <result property="bbsSeCd"  column="bbs_se_cd"/>
+        <result property="userId"   column="user_id"/>
+        <result property="loginId"  column="login_id"/>
+        <result property="userNm"   column="user_nm"/>
+        <result property="bbsSj"    column="bbs_sj"/>
+        <result property="bbsCn"    column="bbs_cn"/>
+        <result property="topFixYn" column="top_fix_yn"/>
+        <result property="inqireCo" column="inqire_co"/>
+        <result property="fileCnt"  column="file_cnt"/>
+        <result property="regDt"    column="reg_dt"/>
+        <result property="updDt"    column="upd_dt"/>
+    </resultMap>
+
+    <resultMap id="fileResultMap" type="BbsFileVO">
+        <id     property="fileId"      column="file_id"/>
+        <result property="bbsId"       column="bbs_id"/>
+        <result property="orgnlFileNm" column="orgnl_file_nm"/>
+        <result property="filePath"    column="file_path"/>
+        <result property="fileSize"    column="file_size"/>
+        <result property="regDt"       column="reg_dt"/>
+    </resultMap>
+
+    <sql id="searchWhere">
+         WHERE b.bbs_se_cd = #{bbsSeCd}
+        <if test="pattern != null">
+           AND (b.bbs_sj LIKE #{pattern} ESCAPE '!'
+                OR b.bbs_cn LIKE #{pattern} ESCAPE '!'
+                OR u.user_nm LIKE #{pattern} ESCAPE '!')
+        </if>
+    </sql>
+
+    <select id="selectList" resultMap="bbsResultMap">
+        SELECT b.bbs_id, b.bbs_sj, b.top_fix_yn, b.inqire_co, b.reg_dt, u.user_nm,
+               (SELECT COUNT(*) FROM cmn_bbs_file f WHERE f.bbs_id = b.bbs_id) AS file_cnt
+          FROM cmn_bbs b
+          JOIN cmn_user u ON u.user_id = b.user_id
+        <include refid="searchWhere"/>
+         ORDER BY b.top_fix_yn DESC, b.bbs_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_bbs b
+          JOIN cmn_user u ON u.user_id = b.user_id
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectById" resultMap="bbsResultMap">
+        SELECT b.bbs_id, b.bbs_se_cd, b.user_id, u.login_id, u.user_nm,
+               b.bbs_sj, b.bbs_cn, b.top_fix_yn, b.inqire_co, b.reg_dt, b.upd_dt
+          FROM cmn_bbs b
+          JOIN cmn_user u ON u.user_id = b.user_id
+         WHERE b.bbs_se_cd = #{bbsSeCd}
+           AND b.bbs_id = #{bbsId}
+    </select>
+
+    <select id="lock" resultType="long">
+        SELECT bbs_id
+          FROM cmn_bbs
+         WHERE bbs_id = #{bbsId}
+           FOR UPDATE
+    </select>
+
+    <insert id="insert" parameterType="BbsVO"
+            useGeneratedKeys="true" keyProperty="bbsId" keyColumn="bbs_id">
+        INSERT INTO cmn_bbs (bbs_se_cd, user_id, bbs_sj, bbs_cn, top_fix_yn)
+        VALUES (#{bbsSeCd}, #{userId}, #{bbsSj}, #{bbsCn}, #{topFixYn})
+    </insert>
+
+    <update id="update" parameterType="BbsVO">
+        UPDATE cmn_bbs
+           SET bbs_sj     = #{bbsSj},
+               bbs_cn     = #{bbsCn},
+               top_fix_yn = #{topFixYn},
+               upd_dt     = CURRENT_TIMESTAMP
+         WHERE bbs_id = #{bbsId}
+    </update>
+
+    <update id="updateInqireCo">
+        UPDATE cmn_bbs
+           SET inqire_co = inqire_co + 1
+         WHERE bbs_id = #{bbsId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_bbs
+         WHERE bbs_id = #{bbsId}
+    </delete>
+
+    <select id="selectFiles" resultMap="fileResultMap">
+        SELECT file_id, bbs_id, orgnl_file_nm, file_path, file_size, reg_dt
+          FROM cmn_bbs_file
+         WHERE bbs_id = #{bbsId}
+         ORDER BY file_id
+    </select>
+
+    <insert id="insertFile" parameterType="BbsFileVO">
+        INSERT INTO cmn_bbs_file (bbs_id, orgnl_file_nm, file_path, file_size)
+        VALUES (#{bbsId}, #{orgnlFileNm}, #{filePath}, #{fileSize})
+    </insert>
+
+    <delete id="deleteFile">
+        DELETE FROM cmn_bbs_file
+         WHERE file_id = #{fileId}
+    </delete>
+
+    <delete id="deleteFiles">
+        DELETE FROM cmn_bbs_file
+         WHERE bbs_id = #{bbsId}
+    </delete>
+
+</mapper>

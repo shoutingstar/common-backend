@@ -4,15 +4,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.exception.BadRequestException;
@@ -29,7 +25,7 @@ import com.ldh.backend.cmn.exception.BadRequestException;
  *       같은 출처로 내려주면 XSS 가 된다.</li>
  *   <li>내려줄 때는 판정한 Content-Type 을 직접 달고 {@code X-Content-Type-Options: nosniff}
  *       를 붙인다 (컨트롤러). 브라우저가 내용을 보고 멋대로 HTML 로 해석하지 않게 하려는 것이다.</li>
- *   <li>저장 직전에 최종 경로가 업로드 루트 안인지 한 번 더 확인한다.</li>
+ *   <li>최종 경로가 업로드 루트 안인지는 {@link UploadStorage} 가 한 번 더 확인한다.</li>
  * </ul>
  */
 @Component
@@ -37,13 +33,13 @@ public class ImageStore {
 
     private static final Logger log = LoggerFactory.getLogger(ImageStore.class);
 
-    /** 2MB. spring.servlet.multipart.max-file-size 와 맞춰 둔다. */
+    /** 2MB. 첨부 문서(10MB)와 달리 화면에 바로 띄우는 그림이라 작게 둔다. */
     private static final long MAX_BYTES = 2L * 1024 * 1024;
 
-    private final Path root;
+    private final UploadStorage storage;
 
-    public ImageStore(@Value("${app.upload.root:./upload}") String uploadRoot) {
-        this.root = Path.of(uploadRoot).toAbsolutePath().normalize();
+    public ImageStore(UploadStorage storage) {
+        this.storage = storage;
     }
 
     /** 저장한 그림 한 장. */
@@ -98,28 +94,15 @@ public class ImageStore {
         String fileName = namePrefix + "-" + UUID.randomUUID() + "." + type.extension;
         String relativePath = subDir + "/" + fileName;
 
-        Path target = resolveInsideRoot(relativePath);
-        try {
-            Files.createDirectories(target.getParent());
-            // 이름이 UUID 라 겹칠 일이 없다. CREATE_NEW 로 두면 만에 하나 겹쳐도 덮어쓰지 않고 실패한다.
-            Files.write(target, bytes, StandardOpenOption.CREATE_NEW);
-        } catch (IOException e) {
-            log.error("그림을 저장하지 못했다. path={}", target, e);
-            throw new UncheckedIOException(e);
-        }
-
+        storage.write(relativePath, file);
         log.debug("그림 저장. path={}", relativePath);
         return relativePath;
     }
 
     /** 저장된 그림을 읽는다. 파일이 없으면 null. */
     public StoredImage read(String relativePath) {
-        if (relativePath == null || relativePath.isBlank()) {
-            return null;
-        }
-        Path target = resolveInsideRoot(relativePath);
-        if (!Files.isRegularFile(target)) {
-            log.warn("DB 에는 있는데 그림 파일이 없다. path={}", relativePath);
+        Path target = storage.find(relativePath);
+        if (target == null) {
             return null;
         }
         try {
@@ -135,44 +118,22 @@ public class ImageStore {
 
     /** 바꿔치기한 뒤 옛 그림을 지운다. 실패해도 본 작업을 막지는 않는다. */
     public void deleteQuietly(String relativePath) {
-        if (relativePath == null || relativePath.isBlank()) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(resolveInsideRoot(relativePath));
-        } catch (IOException | BadRequestException e) {
-            log.warn("그림을 지우지 못했다. path={}", relativePath, e);
-        }
+        storage.deleteQuietly(relativePath);
     }
 
-    /**
-     * 파일은 트랜잭션이 되돌려 주지 않는다. DB 가 확정된 뒤에 쓰지 않게 된 쪽을 지운다.
-     * 확정됐으면 옛 그림을, 되돌려졌으면 방금 저장한 그림을 지운다. 없는 쪽은 null 로 둔다.
-     */
+    /** DB 가 확정됐으면 옛 그림을, 되돌려졌으면 방금 저장한 그림을 지운다. 없는 쪽은 null 로 둔다. */
     public void cleanUpAfterTransaction(String newPath, String oldPath) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                deleteQuietly(status == STATUS_COMMITTED ? oldPath : newPath);
-            }
-        });
+        storage.cleanUpAfterTransaction(newPath, oldPath);
     }
 
-    /**
-     * 상대경로를 업로드 루트 아래 실제 경로로 바꾼다.
-     * 정규화한 결과가 루트를 벗어나면 막는다. (DB 값이 오염된 경우까지 대비한 이중 확인)
-     */
-    private Path resolveInsideRoot(String relativePath) {
-        Path target = root.resolve(relativePath).normalize();
-        if (!target.startsWith(root)) {
-            log.error("업로드 루트를 벗어나는 경로가 들어왔다. path={}", relativePath);
-            throw new BadRequestException("잘못된 파일 경로입니다.");
-        }
-        return target;
+    /** 앞부분이 그 확장자(jpg, png, gif, webp)의 그림인지. */
+    static boolean isType(byte[] head, String extension) {
+        ImageType type = detectType(head);
+        return type != null && type.extension.equals(extension);
     }
 
     /** 파일 앞부분 시그니처로 그림 형식을 판정한다. 모르는 형식이면 null. */
-    private ImageType detectType(byte[] b) {
+    private static ImageType detectType(byte[] b) {
         if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
             return ImageType.JPEG;
         }

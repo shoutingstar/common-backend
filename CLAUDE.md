@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail`, `cmn_bbs`, `cmn_bbs_file` |
 
 ## 1. 기본 개발 원칙
 
@@ -75,6 +75,7 @@ backend/
 | `cmn/banner/` | 배너관리, 메인화면 하단 배너 | `/api/banners/**` |
 | `cmn/inquiry/` | 1:1 문의 등록·조회, 관리자 답변 | `/api/inquiries/**` (관리자는 `/api/inquiries/manage/**`) |
 | `cmn/code/` | 공통코드·상세코드 관리, 코드 이름 조회 | `/api/codes/**` |
+| `cmn/bbs/` | 게시판(공지사항·자유게시판), 첨부파일 | `/api/notices/**`, `/api/boards/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -102,6 +103,7 @@ backend/
 | `cmn/banner/dao/BannerDAO.java` | `cmn_banner` | `resources/mapper/BannerDAO.xml` |
 | `cmn/inquiry/dao/InquiryDAO.java` | `cmn_inquiry` | `resources/mapper/InquiryDAO.xml` |
 | `cmn/code/dao/CodeDAO.java` | `cmn_code`, `cmn_code_detail` | `resources/mapper/CodeDAO.xml` |
+| `cmn/bbs/dao/BbsDAO.java` | `cmn_bbs`, `cmn_bbs_file` | `resources/mapper/BbsDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -129,6 +131,8 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/util/ClientIpUtil.java` | 접속지 IP 추출 (프록시 헤더를 먼저 본다) |
 | `cmn/util/DataGoKrApi.java` | 공공데이터포털 호출 공통 (서비스키 인코딩, 시간 제한, 거절 사유) |
 | `cmn/util/ImageStore.java` | 올린 이미지 저장·읽기·삭제 (형식 판정, 경로 확인, 트랜잭션 뒤 정리). 프로필 사진·배너·문의가 함께 쓴다 |
+| `cmn/util/AttachFileStore.java` | 문서·그림 첨부파일 저장·찾기·삭제 (확장자와 내용 확인). 게시판이 쓴다 |
+| `cmn/util/UploadStorage.java` | 업로드 폴더에 쓰고 지우기, 폴더 밖 차단, 트랜잭션 뒤 정리. 위 두 저장소만 쓴다 |
 
 ### 기능 사이의 참조
 
@@ -341,6 +345,18 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - `sys_yn` 은 요청으로 받지 않는다. 시스템 코드의 값을 지우거나 끄는 길을 열면 로그인·승인 같은 판단이 깨진다.
 - 시스템 코드 등록 SQL 은 없는 줄만 넣는다. 덮어쓰면 관리자가 바꾼 이름이 재기동 때 되돌아간다.
 - 상세코드를 바꾸는 코드를 만들면 `reloadNamesAfterCommit` 을 부른다. 확정 전에 갈아 끼우면 취소된 이름이 화면에 나온다.
+
+### 게시판 규칙
+
+- 공지사항과 자유게시판은 서비스와 테이블을 함께 쓰고 `bbsSeCd` 로 가른다. 컨트롤러만 둘이다.
+  업무 이력에 남는 메뉴(`@WorkHist` 의 `pageUrl`)와 API 경로가 다르기 때문이다.
+- **글은 언제나 `bbsSeCd` 와 번호를 함께 걸어 찾는다.** 번호만으로 찾으면 공지를 자유게시판 경로로 불러 다른 권한 규칙을 타게 된다.
+- 쓰기 권한은 같은 경로를 메서드로 갈라야 해서 `EgovBbsServiceImpl` 에서 확인한다 (공휴일과 같다).
+- 자유게시판의 남의 글은 관리자도 고치지 못하고 지우기만 한다.
+- 모두가 보는 글이라 응답에 작성자 아이디·번호와 첨부파일 저장 경로를 담지 않는다.
+- **첨부파일은 `AttachFileStore` 로만 받고, 늘 `attachment` 로 내려준다.** 그림이라도 화면에 바로 띄우지 않는다.
+  받을 형식을 더하면 확장자와 내용 확인을 함께 넣고, 프론트 `FILE_EXTENSIONS` 도 고친다. HTML·SVG·실행 파일은 더하지 않는다.
+- 파일 크기 한도를 바꾸면 `AttachFileStore`, `application.yml` 의 `multipart`, `GlobalExceptionHandler` 의 문구, 프론트 `MAX_FILE_BYTES` 를 함께 고친다.
 
 ### 이용 신청·권한 변경 규칙
 

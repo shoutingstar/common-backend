@@ -53,7 +53,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleMaxUploadSize(MaxUploadSizeExceededException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(body(HttpStatus.BAD_REQUEST, "파일이 너무 큽니다. 2MB 까지 올릴 수 있습니다."));
+                .body(body(HttpStatus.BAD_REQUEST, "파일이 너무 큽니다. 파일 하나는 10MB 까지 올릴 수 있습니다."));
     }
 
     /**

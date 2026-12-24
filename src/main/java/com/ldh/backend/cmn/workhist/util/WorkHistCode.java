@@ -25,6 +25,7 @@ public final class WorkHistCode {
     public static final String INFO_BANNER = "14";
     public static final String INFO_INQUIRY = "15";
     public static final String INFO_CODE = "16";
+    public static final String INFO_BBS = "17";
 
     /** 업무유형 */
     public static final String TYPE_CREATE = "C";

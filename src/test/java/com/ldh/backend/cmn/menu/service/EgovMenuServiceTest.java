@@ -133,17 +133,17 @@ class EgovMenuServiceTest {
 
     @Test
     void 프로그램_URL_은_중복될_수_없다() {
-        programService.insertProgram(new ProgramRequest("게시판", "/board", null, "Y"));
+        programService.insertProgram(new ProgramRequest("게시판", "/sample", null, "Y"));
 
         assertThatThrownBy(() -> programService.insertProgram(
-                new ProgramRequest("게시판 복사본", "/board", null, "Y")))
+                new ProgramRequest("게시판 복사본", "/sample", null, "Y")))
                 .isInstanceOf(DuplicateException.class);
     }
 
     @Test
     void 메뉴가_쓰는_프로그램은_삭제되지_않는다() {
         ProgramResponse program = programService.insertProgram(
-                new ProgramRequest("공지사항", "/notice", null, "Y"));
+                new ProgramRequest("공지사항", "/sample", null, "Y"));
         menuService.insertMenu(new MenuRequest(null, program.programId(), "공지사항", 1, null, "Y"));
 
         assertThatThrownBy(() -> programService.deleteProgram(program.programId()))
@@ -156,10 +156,10 @@ class EgovMenuServiceTest {
         UserResponse user = signup("menutester", "메뉴테스터");
         assertThat(user.authCd()).isEqualTo("USER");
 
-        // 기본 매핑으로는 일정관리와 문의하기만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
+        // 기본 매핑으로는 공지사항·일정관리·자유게시판·문의하기만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
         assertThat(menuService.selectMyMenuTree(user.userId()))
                 .extracting(MenuResponse::menuNm)
-                .containsExactly("일정관리", "문의하기");
+                .containsExactly("공지사항", "일정관리", "자유게시판", "문의하기");
 
         MenuResponse menu = menuService.insertMenu(
                 new MenuRequest(null, null, "일반업무", 1, null, "Y"));
