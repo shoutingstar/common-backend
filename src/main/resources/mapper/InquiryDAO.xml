@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.inquiry.dao.InquiryDAO">
+
+    <resultMap id="inquiryResultMap" type="InquiryVO">
+        <id     property="inqryId"      column="inqry_id"/>
+        <result property="userId"       column="user_id"/>
+        <result property="loginId"      column="login_id"/>
+        <result property="userNm"       column="user_nm"/>
+        <result property="deptNm"       column="dept_nm"/>
+        <result property="inqrySj"      column="inqry_sj"/>
+        <result property="inqryCn"      column="inqry_cn"/>
+        <result property="imgPath"      column="img_path"/>
+        <result property="prcsSttsCd"   column="prcs_stts_cd"/>
+        <result property="answerCn"     column="answer_cn"/>
+        <result property="answerUserId" column="answer_user_id"/>
+        <result property="answerUserNm" column="answer_user_nm"/>
+        <result property="answerDt"     column="answer_dt"/>
+        <result property="regDt"        column="reg_dt"/>
+        <result property="updDt"        column="upd_dt"/>
+    </resultMap>
+
+    <sql id="selectInquiry">
+        SELECT q.inqry_id, q.user_id, u.login_id, u.user_nm, d.dept_nm,
+               q.inqry_sj, q.inqry_cn, q.img_path, q.prcs_stts_cd,
+               q.answer_cn, q.answer_user_id, a.user_nm AS answer_user_nm, q.answer_dt,
+               q.reg_dt, q.upd_dt
+          FROM cmn_inquiry q
+          JOIN cmn_user u ON u.user_id = q.user_id
+          LEFT JOIN cmn_dept d ON d.dept_id = u.dept_id
+          LEFT JOIN cmn_user a ON a.user_id = q.answer_user_id
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="prcsSttsCd != null">AND q.prcs_stts_cd = #{prcsSttsCd}</if>
+            <if test="pattern != null">
+                AND (q.inqry_sj LIKE #{pattern} ESCAPE '!'
+                     OR u.user_nm LIKE #{pattern} ESCAPE '!'
+                     OR u.login_id LIKE #{pattern} ESCAPE '!')
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectMyList" resultMap="inquiryResultMap">
+        <include refid="selectInquiry"/>
+         WHERE q.user_id = #{userId}
+         ORDER BY q.inqry_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countMyList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_inquiry
+         WHERE user_id = #{userId}
+    </select>
+
+    <select id="selectList" resultMap="inquiryResultMap">
+        <include refid="selectInquiry"/>
+        <include refid="searchWhere"/>
+         ORDER BY q.prcs_stts_cd, q.inqry_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_inquiry q
+          JOIN cmn_user u ON u.user_id = q.user_id
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectById" resultMap="inquiryResultMap">
+        <include refid="selectInquiry"/>
+         WHERE q.inqry_id = #{inqryId}
+    </select>
+
+    <insert id="insert" parameterType="InquiryVO"
+            useGeneratedKeys="true" keyProperty="inqryId" keyColumn="inqry_id">
+        INSERT INTO cmn_inquiry (user_id, inqry_sj, inqry_cn, img_path)
+        VALUES (#{userId}, #{inqrySj}, #{inqryCn}, #{imgPath})
+    </insert>
+
+    <update id="updateWaiting" parameterType="InquiryVO">
+        UPDATE cmn_inquiry
+           SET inqry_sj = #{inqrySj},
+               inqry_cn = #{inqryCn},
+               img_path = #{imgPath},
+               upd_dt   = CURRENT_TIMESTAMP
+         WHERE inqry_id = #{inqryId}
+           AND prcs_stts_cd = '01'
+    </update>
+
+    <delete id="deleteWaiting">
+        DELETE FROM cmn_inquiry
+         WHERE inqry_id = #{inqryId}
+           AND prcs_stts_cd = '01'
+    </delete>
+
+    <update id="updateAnswer">
+        UPDATE cmn_inquiry
+           SET answer_cn      = #{answerCn},
+               answer_user_id = #{answerUserId},
+               answer_dt      = CURRENT_TIMESTAMP,
+               prcs_stts_cd   = '02'
+         WHERE inqry_id = #{inqryId}
+           AND prcs_stts_cd = #{seenSttsCd}
+    </update>
+
+</mapper>

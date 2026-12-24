@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry` |
 
 ## 1. 기본 개발 원칙
 
@@ -73,6 +73,7 @@ backend/
 | `cmn/authhist/` | 이용 신청 접수·승인·반려, 이용신청·권한변경 이력 조회, 엑셀 다운로드 | `/api/auth-hist/**` |
 | `cmn/administcode/` | 행정코드관리 (법정동·행정동), 법정동 공공데이터 동기화 | `/api/administ-codes/**` |
 | `cmn/banner/` | 배너관리, 메인화면 하단 배너 | `/api/banners/**` |
+| `cmn/inquiry/` | 1:1 문의 등록·조회, 관리자 답변 | `/api/inquiries/**` (관리자는 `/api/inquiries/manage/**`) |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -98,6 +99,7 @@ backend/
 | `cmn/authhist/dao/AuthChgHistDAO.java` | `cmn_auth_chg_hist` | `resources/mapper/AuthChgHistDAO.xml` |
 | `cmn/administcode/dao/AdministCodeDAO.java` | `cmn_administ_code` | `resources/mapper/AdministCodeDAO.xml` |
 | `cmn/banner/dao/BannerDAO.java` | `cmn_banner` | `resources/mapper/BannerDAO.xml` |
+| `cmn/inquiry/dao/InquiryDAO.java` | `cmn_inquiry` | `resources/mapper/InquiryDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -124,7 +126,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 | `cmn/util/ClientIpUtil.java` | 접속지 IP 추출 (프록시 헤더를 먼저 본다) |
 | `cmn/util/DataGoKrApi.java` | 공공데이터포털 호출 공통 (서비스키 인코딩, 시간 제한, 거절 사유) |
-| `cmn/util/ImageStore.java` | 올린 이미지 저장·읽기·삭제 (형식 판정, 경로 확인). 프로필 사진과 배너가 함께 쓴다 |
+| `cmn/util/ImageStore.java` | 올린 이미지 저장·읽기·삭제 (형식 판정, 경로 확인, 트랜잭션 뒤 정리). 프로필 사진·배너·문의가 함께 쓴다 |
 
 ### 기능 사이의 참조
 
@@ -308,11 +310,24 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - 이미지 업로드는 `cmn/util/ImageStore` 를 쓴다. 형식 판정과 경로 확인을 다시 만들지 않는다.
   하위 폴더와 파일명 앞부분에는 서버가 정한 값만 넘긴다.
 - **파일은 트랜잭션이 되돌려 주지 않는다.** 옛 이미지는 DB 가 확정된 뒤에 지우고, 되돌려지면 새로 저장한 쪽을 지운다.
+  `ImageStore.cleanUpAfterTransaction` 이 맡는다.
 - **링크 주소는 `http(s)://` 와 `/` 로 시작하는 경로만 받는다.** `javascript:` 를 받으면 누른 사람의 화면에서
   스크립트가 돈다. `//` 와 `/\` 는 사이트 안 경로처럼 보여도 바깥으로 나가므로 막는다.
 - 게시 여부는 저장하지 않고 사용여부와 기간으로 그때그때 구한다.
   `BannerStatus` 와 `BannerDAO.selectShowing` 의 조건을 함께 고친다.
 - `/api/banners/main` 과 이미지 말고는 관리자 전용이다. 게시 중이 아닌 배너의 이미지는 일반 사용자에게 404 를 준다.
+
+### 문의 규칙
+
+- **`/api/inquiries` 의 대상은 언제나 토큰에서 꺼낸 본인이다.** 관리자도 이 경로로는 자기 문의만 본다.
+  남의 문의는 403 이 아니라 404 를 준다. 관리자가 남의 문의를 볼 때는 `/manage` 아래만 쓴다.
+- `/manage` 아래에 API 를 더하면 `@PrvcAccess` 를 붙인다. 이름과 문의 내용이 함께 내려간다.
+- 답변이 달린 문의는 고치거나 지우지 못한다. 읽고 나서 거르지 않고 **SQL 의 `prcs_stts_cd = '01'`** 로 가른다.
+  고치는 사이에 답변이 달리면 답변과 다른 질문이 남기 때문이다.
+- 답변 요청에는 화면에서 보던 처리상태를 함께 받는다. 그 사이 바뀌었으면 409 로 막아 먼저 쓴 답변을 지킨다.
+- 답변한 관리자 이름은 관리자에게만 준다 (`InquiryResponse.forWriter` / `forAdmin`).
+- 업무 이력에는 문의 제목만 적고 내용과 답변은 적지 않는다.
+- 처리상태 코드는 `util/InquiryStatus.java` 한 곳에만 둔다.
 
 ### 이용 신청·권한 변경 규칙
 

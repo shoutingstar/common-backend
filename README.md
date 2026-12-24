@@ -25,6 +25,7 @@ common-backend
 │     ├─ authhist/                    이용 신청 승인, 이용신청·권한변경 이력
 │     ├─ administcode/                행정코드(법정동·행정동), 법정동 동기화
 │     ├─ banner/                      메인화면 하단 배너
+│     ├─ inquiry/                     1:1 문의와 관리자 답변
 │     ├─ schedule/                    일정관리 (개인·전사공용)
 │     └─ holiday/                     공휴일관리, 공공데이터 동기화
 ├─ src/main/resources
@@ -523,7 +524,7 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 - **누가 했는지가 아니라 어느 화면에서 한 일인지로 가른다.** 관리자가 자기 일정을 등록하면 사용자 업무다.
   일반사용자가 관리자 API 를 부르다 막히면 관리자 업무에 실패("접근 권한 없음")로 남는다.
 - 등록·수정·삭제·다운로드만 남긴다. 조회는 남기지 않는다.
-- 활동 정보 구분은 다룬 정보의 종류다: 일정, 회원정보, 사용자계정, 권한, 메뉴, 프로그램, 부서, 직위, 공휴일, 이력, 업무권한, 이용신청, 행정코드, 배너.
+- 활동 정보 구분은 다룬 정보의 종류다: 일정, 회원정보, 사용자계정, 권한, 메뉴, 프로그램, 부서, 직위, 공휴일, 이력, 업무권한, 이용신청, 행정코드, 배너, 문의.
 - 업무 내용에는 무엇을 어떻게 바꿨는지 적는다. (`부서 수정: 개발팀(DEV) → 개발1팀(DEV)`)
 - **적지 않는 것:** 개인일정의 제목과 날짜(관리자에게도 보이지 않는 값이다), 비밀번호,
   바뀐 연락처·주소의 값(`내 정보 수정: 휴대전화번호, 주소` 처럼 항목 이름만 남는다).
@@ -625,6 +626,19 @@ UPDATE cmn_user
   이미지를 바꾸거나 배너를 지우면 옛 파일도 지운다.
 - **링크 주소**: `http://`, `https://` 또는 사이트 안 경로(`/schedule`)만 받는다. 비우면 눌리지 않는 배너가 된다.
 - 게시 중이 아닌 배너의 이미지는 관리자만 볼 수 있다.
+
+## 문의
+
+사용자는 **문의하기** (`/inquiry`)에서 글을 올리고, 관리자는 **시스템관리 > 문의관리** (`/system/inquiry`)에서 답변한다.
+전자정부 공통컴포넌트의 Q&A(`COMTNQAINFO`)를 토대로 했다. 테이블은 `cmn_inquiry` 다.
+
+- **공개 범위**: 쓴 사람과 관리자만 본다. 다른 사용자가 번호를 넣어 불러도 404 다.
+- **답변**: 문의 한 건에 답변 하나다. 관리자는 답변을 고칠 수 있고, 더 물을 것이 있으면 새로 문의한다.
+- **수정·삭제**: 쓴 사람이 답변이 달리기 전에만 할 수 있다. 답변이 달린 뒤에는 409 다.
+- **이미지**: JPG / PNG / GIF / WEBP, 2MB 까지 한 장. 업로드 폴더의 `inquiry/` 에 둔다.
+- 두 관리자가 함께 답변하면 먼저 저장한 것만 남고 나중 사람은 409 를 받는다.
+  이미 달린 답변을 고칠 때는 나중에 저장한 것이 남는다.
+- 관리자가 문의를 보거나 답변하면 개인정보 접속이력에, 등록·수정·삭제·답변은 업무 이력에 남는다.
 
 ## 메뉴와 권한
 
@@ -750,6 +764,16 @@ UPDATE cmn_use_aply_hist
 | POST | `/api/banners` | 관리자 | 배너 등록 (multipart: `banner` JSON + `file` 이미지) |
 | PUT | `/api/banners/{bannerId}` | 관리자 | 배너 수정. `file` 을 빼면 쓰던 이미지를 그대로 둔다 |
 | DELETE | `/api/banners/{bannerId}` | 관리자 | 배너와 이미지 삭제 |
+| GET | `/api/inquiries` | 로그인 | 내 문의 목록 (`page`, `size`) |
+| GET | `/api/inquiries/{inqryId}` | 로그인 | 내 문의와 답변. 남의 것이면 404 |
+| GET | `/api/inquiries/{inqryId}/image` | 로그인 | 내 문의의 첨부 이미지 |
+| POST | `/api/inquiries` | 로그인 | 문의 등록 (multipart: `inquiry` JSON + `file` 이미지, 이미지는 없어도 된다) |
+| PUT | `/api/inquiries/{inqryId}` | 로그인 | 내 문의 수정. 답변이 달렸으면 409 |
+| DELETE | `/api/inquiries/{inqryId}` | 로그인 | 내 문의 삭제. 답변이 달렸으면 409 |
+| GET | `/api/inquiries/manage` | 관리자 | 전체 문의 목록 (`prcsSttsCd`, `keyword`, `page`, `size`) |
+| GET | `/api/inquiries/manage/{inqryId}` | 관리자 | 문의 한 건 |
+| GET | `/api/inquiries/manage/{inqryId}/image` | 관리자 | 첨부 이미지 |
+| PUT | `/api/inquiries/manage/{inqryId}/answer` | 관리자 | 답변 등록·수정 |
 | POST | `/api/page-access` | 로그인 | 화면을 열었다고 알린다 (`pageUrl`) |
 | GET | `/actuator/health` | 없음 | Actuator 헬스체크 |
 

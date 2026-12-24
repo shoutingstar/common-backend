@@ -83,7 +83,7 @@ class EgovMenuServiceTest {
         assertThat(system.children()).extracting(MenuResponse::menuNm)
                 .containsExactly("메뉴관리", "공휴일관리", "부서관리", "접속이력조회",
                         "직위관리", "사용자계정관리", "사용자활동이력", "업무권한관리", "접근권한이력조회",
-                        "행정코드관리", "배너관리");
+                        "행정코드관리", "배너관리", "문의관리");
         assertThat(system.children().get(0).programUrl()).isEqualTo("/system/menu");
     }
 
@@ -156,10 +156,10 @@ class EgovMenuServiceTest {
         UserResponse user = signup("menutester", "메뉴테스터");
         assertThat(user.authCd()).isEqualTo("USER");
 
-        // 기본 매핑으로는 일정관리만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
+        // 기본 매핑으로는 일정관리와 문의하기만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
         assertThat(menuService.selectMyMenuTree(user.userId()))
                 .extracting(MenuResponse::menuNm)
-                .containsExactly("일정관리");
+                .containsExactly("일정관리", "문의하기");
 
         MenuResponse menu = menuService.insertMenu(
                 new MenuRequest(null, null, "일반업무", 1, null, "Y"));

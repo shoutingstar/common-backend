@@ -11,12 +11,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.exception.BadRequestException;
 
 /**
- * 올린 그림 파일 저장소. app.upload.root 아래 기능별 폴더(profile/, banner/)에 둔다.
+ * 올린 그림 파일 저장소. app.upload.root 아래 기능별 폴더(profile/, banner/, inquiry/)에 둔다.
  *
  * <p>업로드는 사용자가 서버에 파일을 남기는 일이라 다음을 지킨다.</p>
  * <ul>
@@ -141,6 +143,19 @@ public class ImageStore {
         } catch (IOException | BadRequestException e) {
             log.warn("그림을 지우지 못했다. path={}", relativePath, e);
         }
+    }
+
+    /**
+     * 파일은 트랜잭션이 되돌려 주지 않는다. DB 가 확정된 뒤에 쓰지 않게 된 쪽을 지운다.
+     * 확정됐으면 옛 그림을, 되돌려졌으면 방금 저장한 그림을 지운다. 없는 쪽은 null 로 둔다.
+     */
+    public void cleanUpAfterTransaction(String newPath, String oldPath) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                deleteQuietly(status == STATUS_COMMITTED ? oldPath : newPath);
+            }
+        });
     }
 
     /**

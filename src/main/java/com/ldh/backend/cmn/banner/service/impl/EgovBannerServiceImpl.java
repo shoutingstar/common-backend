@@ -6,8 +6,6 @@ import java.util.List;
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.banner.dao.BannerDAO;
@@ -112,27 +110,14 @@ public class EgovBannerServiceImpl extends EgovAbstractServiceImpl implements Eg
         BannerVO banner = getBannerOrThrow(bannerId);
         WorkHistContext.detail(banner.getBannerNm());
         bannerDAO.delete(bannerId);
-        cleanUpAfterTransaction(null, banner.getImgPath());
+        imageStore.cleanUpAfterTransaction(null, banner.getImgPath());
         leaveaTrace("banner deleted: " + bannerId);
     }
 
     private String saveImage(MultipartFile file, String oldPath) {
         String newPath = imageStore.save(BANNER_DIR, "banner", file);
-        cleanUpAfterTransaction(newPath, oldPath);
+        imageStore.cleanUpAfterTransaction(newPath, oldPath);
         return newPath;
-    }
-
-    /**
-     * 파일은 트랜잭션이 되돌려 주지 않는다. DB 가 확정된 뒤에 쓰지 않게 된 쪽을 지운다.
-     * 확정됐으면 옛 이미지를, 되돌려졌으면 방금 저장한 이미지를 지운다.
-     */
-    private void cleanUpAfterTransaction(String newPath, String oldPath) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                imageStore.deleteQuietly(status == STATUS_COMMITTED ? oldPath : newPath);
-            }
-        });
     }
 
     private void applyRequest(BannerVO banner, BannerRequest request) {
