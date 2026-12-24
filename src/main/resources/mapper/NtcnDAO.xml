@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.ntcn.dao.NtcnDAO">
+
+    <resultMap id="ntcnResultMap" type="NtcnVO">
+        <id     property="ntcnId"  column="ntcn_id"/>
+        <result property="userId"  column="user_id"/>
+        <result property="ntcnSj"  column="ntcn_sj"/>
+        <result property="ntcnCn"  column="ntcn_cn"/>
+        <result property="linkUrl" column="link_url"/>
+        <result property="readDt"  column="read_dt"/>
+        <result property="regDt"   column="reg_dt"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="NtcnVO">
+        INSERT INTO cmn_ntcn (user_id, ntcn_sj, ntcn_cn, link_url)
+        VALUES (#{userId}, #{ntcnSj}, #{ntcnCn,jdbcType=VARCHAR}, #{linkUrl})
+    </insert>
+
+    <insert id="insertForAdmins">
+        INSERT INTO cmn_ntcn (user_id, ntcn_sj, ntcn_cn, link_url)
+        SELECT u.user_id,
+               CAST(#{ntcn.ntcnSj} AS VARCHAR(100)),
+               CAST(#{ntcn.ntcnCn,jdbcType=VARCHAR} AS VARCHAR(200)),
+               CAST(#{ntcn.linkUrl} AS VARCHAR(200))
+          FROM cmn_user u
+         WHERE u.auth_cd = 'ADMIN'
+           AND u.acnt_stts_cd = '01'
+           AND u.user_id != #{exceptUserId}
+    </insert>
+
+    <!-- 관리자 화면으로 가는 알림은 지금도 관리자일 때만 보인다. 권한을 내리면 그때까지 받은 것도 함께 가린다. -->
+    <sql id="mine">
+          FROM cmn_ntcn n
+          JOIN cmn_user u ON u.user_id = n.user_id
+         WHERE n.user_id = #{userId}
+           AND (u.auth_cd = 'ADMIN' OR n.link_url NOT LIKE '/system/%')
+    </sql>
+
+    <select id="selectMyList" resultMap="ntcnResultMap">
+        SELECT n.ntcn_id, n.user_id, n.ntcn_sj, n.ntcn_cn, n.link_url, n.read_dt, n.reg_dt
+        <include refid="mine"/>
+         ORDER BY n.ntcn_id DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="countMyUnread" resultType="int">
+        SELECT COUNT(*)
+        <include refid="mine"/>
+           AND n.read_dt IS NULL
+    </select>
+
+    <update id="updateRead">
+        UPDATE cmn_ntcn
+           SET read_dt = COALESCE(read_dt, CURRENT_TIMESTAMP)
+         WHERE ntcn_id = #{ntcnId}
+           AND user_id = #{userId}
+    </update>
+
+    <update id="updateReadUpTo">
+        UPDATE cmn_ntcn
+           SET read_dt = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+           AND ntcn_id &lt;= #{lastNtcnId}
+           AND read_dt IS NULL
+    </update>
+
+</mapper>

@@ -314,6 +314,8 @@ class InquiryApiTest {
         } finally {
             jdbcTemplate.update("DELETE FROM cmn_inquiry WHERE inqry_id = ?", id);
             jdbcTemplate.update("DELETE FROM cmn_user_work_hist WHERE login_id = 'inqwriter'");
+            jdbcTemplate.update("DELETE FROM cmn_ntcn WHERE user_id IN"
+                    + " (SELECT user_id FROM cmn_user WHERE login_id IN ('inqadmin', 'inqwriter', 'inqother'))");
             jdbcTemplate.update("DELETE FROM cmn_user WHERE login_id IN ('inqadmin', 'inqwriter', 'inqother')");
             commit();
         }

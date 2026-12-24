@@ -18,6 +18,7 @@ import com.ldh.backend.cmn.inquiry.dto.InquirySearchRequest;
 import com.ldh.backend.cmn.inquiry.service.EgovInquiryService;
 import com.ldh.backend.cmn.inquiry.util.InquiryStatus;
 import com.ldh.backend.cmn.inquiry.vo.InquiryVO;
+import com.ldh.backend.cmn.ntcn.service.EgovNtcnService;
 import com.ldh.backend.cmn.util.ImageStore;
 import com.ldh.backend.cmn.util.ImageStore.StoredImage;
 import com.ldh.backend.cmn.workhist.util.WorkHistContext;
@@ -29,13 +30,18 @@ public class EgovInquiryServiceImpl extends EgovAbstractServiceImpl implements E
 
     /** 첨부 이미지를 둘 하위 폴더. */
     private static final String INQUIRY_DIR = "inquiry";
+    /** 알림을 누르면 갈 화면. 문의한 사람과 관리자가 다르다. */
+    private static final String MY_PAGE_URL = "/inquiry";
+    private static final String MANAGE_PAGE_URL = "/system/inquiry";
 
     private final InquiryDAO inquiryDAO;
     private final ImageStore imageStore;
+    private final EgovNtcnService ntcnService;
 
-    public EgovInquiryServiceImpl(InquiryDAO inquiryDAO, ImageStore imageStore) {
+    public EgovInquiryServiceImpl(InquiryDAO inquiryDAO, ImageStore imageStore, EgovNtcnService ntcnService) {
         this.inquiryDAO = inquiryDAO;
         this.imageStore = imageStore;
+        this.ntcnService = ntcnService;
     }
 
     @Override
@@ -69,6 +75,7 @@ public class EgovInquiryServiceImpl extends EgovAbstractServiceImpl implements E
         }
         inquiryDAO.insert(inquiry);
         WorkHistContext.detail(inquiry.getInqrySj());
+        ntcnService.insertNtcnForAdmins(userId, "새 문의가 등록되었습니다.", inquiry.getInqrySj(), MANAGE_PAGE_URL);
 
         leaveaTrace("inquiry inserted: " + inquiry.getInqryId());
         return selectMyInquiry(userId, inquiry.getInqryId());
@@ -135,11 +142,15 @@ public class EgovInquiryServiceImpl extends EgovAbstractServiceImpl implements E
     public InquiryResponse updateAnswer(Long adminUserId, Long inqryId, InquiryAnswerRequest request) {
         InquiryVO inquiry = getInquiryOrThrow(inqryId);
         WorkHistContext.target(PrvcSubject.label(inquiry.getUserNm(), inquiry.getLoginId()));
-        WorkHistContext.detail(inquiry.getInqrySj()
-                + (InquiryStatus.ANSWERED.equals(request.prcsSttsCd()) ? " (답변 수정)" : ""));
+        boolean edited = InquiryStatus.ANSWERED.equals(request.prcsSttsCd());
+        WorkHistContext.detail(inquiry.getInqrySj() + (edited ? " (답변 수정)" : ""));
 
         if (inquiryDAO.updateAnswer(inqryId, request.answerCn().trim(), adminUserId, request.prcsSttsCd()) == 0) {
             throw new DuplicateException("그 사이 다른 관리자가 답변했습니다. 다시 열어 확인하세요.");
+        }
+        if (!inquiry.getUserId().equals(adminUserId)) {
+            ntcnService.insertNtcn(inquiry.getUserId(),
+                    edited ? "문의 답변이 수정되었습니다." : "문의에 답변이 달렸습니다.", inquiry.getInqrySj(), MY_PAGE_URL);
         }
 
         leaveaTrace("inquiry answered: " + inqryId + ", by=" + adminUserId);

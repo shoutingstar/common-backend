@@ -331,9 +331,9 @@ class WorkHistApiTest {
                 .map(e -> describe(e.getKey(), e.getValue().getMethod()))
                 .collect(Collectors.toSet());
 
-        // 로그인 전에 쓰거나(로그인 이력이 맡는다) 이력을 남기는 API 자신이다
+        // 로그인 전에 쓰거나(로그인 이력이 맡는다), 이력을 남기는 API 자신이거나, 내 알림의 읽음 표시다
         assertThat(missing).allSatisfy(api ->
-                assertThat(api).matches("(/api/auth/|/api/page-access).*"));
+                assertThat(api).matches("(/api/auth/|/api/page-access|/api/ntcns/).*"));
     }
 
     private static boolean writes(RequestMappingInfo info) {

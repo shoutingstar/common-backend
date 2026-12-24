@@ -161,6 +161,7 @@ class AuthHistApiTest {
         apply("aplyone", "ADMIN");
 
         assertThat(login("aplyone", 401)).contains("승인을 기다리는");
+        assertThat(asAdmin(get("/api/ntcns"), null, 200)).contains("승인을 기다리는 이용 신청이 있습니다.");
         assertThat(user("aplyone").getAuthCd()).isEqualTo("USER");
         assertThat(user("aplyone").isActive()).isFalse();
         // 토큰을 손에 넣었다 해도 승인 전에는 관리 API 를 쓸 수 없다

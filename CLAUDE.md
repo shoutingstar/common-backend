@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail`, `cmn_bbs`, `cmn_bbs_file`, `cmn_stplat`, `cmn_stplat_agre` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail`, `cmn_bbs`, `cmn_bbs_file`, `cmn_stplat`, `cmn_stplat_agre`, `cmn_ntcn` |
 
 ## 1. 기본 개발 원칙
 
@@ -77,6 +77,7 @@ backend/
 | `cmn/code/` | 공통코드·상세코드 관리, 코드 이름 조회 | `/api/codes/**` |
 | `cmn/bbs/` | 게시판(공지사항·자유게시판), 첨부파일 | `/api/notices/**`, `/api/boards/**` |
 | `cmn/stplat/` | 약관 버전 관리, 가입·로그인할 때 동의 받기, 동의 이력 | `/api/stplats/**` |
+| `cmn/ntcn/` | 알림 보내기, 내 알림 조회와 읽음 처리 | `/api/ntcns/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 접속통계, 엑셀 다운로드 | `/api/access-hist/**`, `/api/access-stats/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -107,6 +108,7 @@ backend/
 | `cmn/bbs/dao/BbsDAO.java` | `cmn_bbs`, `cmn_bbs_file` | `resources/mapper/BbsDAO.xml` |
 | `cmn/stplat/dao/StplatDAO.java` | `cmn_stplat` | `resources/mapper/StplatDAO.xml` |
 | `cmn/stplat/dao/StplatAgreDAO.java` | `cmn_stplat_agre` | `resources/mapper/StplatAgreDAO.xml` |
+| `cmn/ntcn/dao/NtcnDAO.java` | `cmn_ntcn` | `resources/mapper/NtcnDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -348,6 +350,17 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - 답변한 관리자 이름은 관리자에게만 준다 (`InquiryResponse.forWriter` / `forAdmin`).
 - 업무 이력에는 문의 제목만 적고 내용과 답변은 적지 않는다.
 - 처리상태 코드는 `util/InquiryStatus.java` 한 곳에만 둔다.
+
+### 알림 규칙
+
+- 알림을 보내려면 그 일을 처리하는 ServiceImpl 에서 `EgovNtcnService` 를 부른다. **같은 트랜잭션에서, 거절하는 검사를 모두 지난 뒤에** 부른다.
+- **알림에 이름·아이디·연락처를 적지 않는다.** 알림을 읽는 것은 개인정보 접속이력에 남지 않는다.
+- `link_url` 에는 서버가 정한 화면 경로만 넣는다. 사용자가 보낸 값을 넣지 않는다.
+- 관리자 화면(`/system/`)으로 가는 알림은 조회할 때 지금도 관리자인지 다시 본다.
+- 조회와 읽음 처리의 대상은 토큰에서 꺼낸 본인이다. 남의 알림은 404 다.
+- 모두 읽음은 화면에 보이던 마지막 번호까지만 바꾼다. 그 사이 온 알림이 보지도 않은 채 읽음이 되지 않게 한다.
+- 읽음 처리에는 `@WorkHist` 를 붙이지 않는다. 업무가 아니다.
+- 사용자를 지우는 코드를 만들면 `cmn_ntcn` 을 먼저 지운다. 외래키가 걸려 있다.
 
 ### 공통코드 규칙
 

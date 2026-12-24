@@ -21,6 +21,7 @@ import com.ldh.backend.cmn.authhist.vo.UseAplyHistVO;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.DuplicateException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.ntcn.service.EgovNtcnService;
 import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.vo.UserVO;
@@ -31,12 +32,17 @@ import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 @Transactional(readOnly = true)
 public class EgovUseAplyHistServiceImpl extends EgovAbstractServiceImpl implements EgovUseAplyHistService {
 
+    /** 이용 신청을 처리하는 화면. 알림을 누르면 여기로 간다. */
+    private static final String PAGE_URL = "/system/auth-hist";
+
     private final UseAplyHistDAO useAplyHistDAO;
     private final UserDAO userDAO;
+    private final EgovNtcnService ntcnService;
 
-    public EgovUseAplyHistServiceImpl(UseAplyHistDAO useAplyHistDAO, UserDAO userDAO) {
+    public EgovUseAplyHistServiceImpl(UseAplyHistDAO useAplyHistDAO, UserDAO userDAO, EgovNtcnService ntcnService) {
         this.useAplyHistDAO = useAplyHistDAO;
         this.userDAO = userDAO;
+        this.ntcnService = ntcnService;
     }
 
     @Override
@@ -55,6 +61,8 @@ public class EgovUseAplyHistServiceImpl extends EgovAbstractServiceImpl implemen
         hist.setAplyWorkAuthNm(user.getWorkAuthNm());
         hist.setAprvRsltCd(AuthHistCode.APRV_WAITING);
         useAplyHistDAO.insert(hist);
+        // 누가 신청했는지는 적지 않는다. 알림을 읽는 것은 개인정보 접속이력에 남지 않는다.
+        ntcnService.insertNtcnForAdmins(userId, "승인을 기다리는 이용 신청이 있습니다.", null, PAGE_URL);
     }
 
     @Override
