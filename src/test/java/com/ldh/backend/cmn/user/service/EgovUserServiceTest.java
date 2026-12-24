@@ -19,6 +19,7 @@ import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
+import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.dto.MyProfileResponse;
 import com.ldh.backend.cmn.user.dto.PasswordChangeRequest;
 import com.ldh.backend.cmn.user.dto.ProfileUpdateRequest;
@@ -34,6 +35,9 @@ import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 class EgovUserServiceTest {
 
     private static final String PASSWORD = "password1234";
+
+    @Autowired
+    private UserDAO userDAO;
 
     @Autowired
     private EgovUserService userService;
@@ -52,8 +56,11 @@ class EgovUserServiceTest {
                 .orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
 
-        return loginService.insertUser(new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
-                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
+        UserResponse user = loginService.insertUser(new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
+                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+        // 관리자가 승인한 뒤의 계정으로 만들어 준다
+        userDAO.updateApproved(user.userId(), "USER");
+        return user;
     }
 
     private ProfileUpdateRequest profileRequest(String userNm, String telNo) {

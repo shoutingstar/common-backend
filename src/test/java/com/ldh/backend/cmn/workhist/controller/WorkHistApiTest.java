@@ -220,7 +220,7 @@ class WorkHistApiTest {
     @Test
     void recordsWhatChangedInAnAccount() throws Exception {
         send(admin, put("/api/users/{id}/account", user.getUserId()),
-                "{\"authCd\":\"ADMIN\",\"acntSttsCd\":\"02\"}", 200);
+                "{\"authCd\":\"ADMIN\",\"acntSttsCd\":\"02\",\"prcsRsn\":\"담당자 변경\"}", 200);
         send(admin, put("/api/users/{id}/authority", user.getUserId()), "{\"authCd\":\"ADMIN\"}", 200);
         send(admin, put("/api/users/{id}/account", admin.getUserId()),
                 "{\"authCd\":\"USER\",\"acntSttsCd\":\"01\"}", 400);

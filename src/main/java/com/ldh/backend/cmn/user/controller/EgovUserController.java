@@ -36,9 +36,11 @@ import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
+import com.ldh.backend.cmn.util.ClientIpUtil;
 import com.ldh.backend.cmn.workhist.annotation.WorkHist;
 import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /**
@@ -95,7 +97,7 @@ public class EgovUserController {
         return AccountStatusCode.codes();
     }
 
-    /** 사용자 계정 관리: 권한·직위·부서·계정상태 수정. */
+    /** 사용자 계정 관리: 권한·직위·부서·계정상태·업무권한·담당 업무 수정. */
     @PutMapping("/{userId}/account")
     @WorkHist(pageUrl = ACCOUNT_PAGE, info = WorkHistCode.INFO_ACCOUNT, type = WorkHistCode.TYPE_UPDATE,
             work = "사용자 계정 수정")
@@ -103,8 +105,9 @@ public class EgovUserController {
     public UserAccountResponse updateAccount(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long adminUserId,
             @PathVariable Long userId,
-            @Valid @RequestBody UserAccountRequest request) {
-        return userService.updateAccount(adminUserId, userId, request);
+            @Valid @RequestBody UserAccountRequest request,
+            HttpServletRequest httpRequest) {
+        return userService.updateAccount(adminUserId, userId, request, ClientIpUtil.resolve(httpRequest));
     }
 
     /** 마이페이지: 내 정보 조회. */
@@ -172,9 +175,12 @@ public class EgovUserController {
     @WorkHist(pageUrl = MENU_PAGE, info = WorkHistCode.INFO_ACCOUNT, type = WorkHistCode.TYPE_UPDATE,
             work = "사용자 권한 변경")
     @PrvcAccess(pageUrl = MENU_PAGE, type = AccessHistCode.PRCS_UPDATE)
-    public UserResponse grantAuthority(@PathVariable Long userId,
-            @Valid @RequestBody UserAuthorityRequest request) {
-        return userService.updateUserAuthority(userId, request.authCd());
+    public UserResponse grantAuthority(
+            @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long adminUserId,
+            @PathVariable Long userId,
+            @Valid @RequestBody UserAuthorityRequest request,
+            HttpServletRequest httpRequest) {
+        return userService.updateUserAuthority(adminUserId, userId, request, ClientIpUtil.resolve(httpRequest));
     }
 
     /** 사용자의 소속 부서를 지정한다. deptId 를 비워 보내면 부서 미지정이 된다. */

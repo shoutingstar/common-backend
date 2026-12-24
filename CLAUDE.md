@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist` |
 
 ## 1. 기본 개발 원칙
 
@@ -69,6 +69,8 @@ backend/
 | `cmn/holiday/` | 공휴일관리 (법정·임시·회사지정), 공공데이터 동기화 | `/api/holidays/**` |
 | `cmn/dept/` | 부서관리 (등록·수정·삭제) | `/api/depts/**` |
 | `cmn/jbps/` | 직위관리 (등록·수정·삭제) | `/api/jbps/**` |
+| `cmn/workauth/` | 업무권한관리 (등록·수정·삭제) | `/api/work-auths/**` |
+| `cmn/authhist/` | 이용 신청 접수·승인·반려, 이용신청·권한변경 이력 조회, 엑셀 다운로드 | `/api/auth-hist/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -89,6 +91,9 @@ backend/
 | `cmn/holiday/dao/HolidayDAO.java` | `cmn_holiday` | `resources/mapper/HolidayDAO.xml` |
 | `cmn/dept/dao/DeptDAO.java` | `cmn_dept` | `resources/mapper/DeptDAO.xml` |
 | `cmn/jbps/dao/JbpsDAO.java` | `cmn_jbps` | `resources/mapper/JbpsDAO.xml` |
+| `cmn/workauth/dao/WorkAuthDAO.java` | `cmn_work_authority` | `resources/mapper/WorkAuthDAO.xml` |
+| `cmn/authhist/dao/UseAplyHistDAO.java` | `cmn_use_aply_hist` | `resources/mapper/UseAplyHistDAO.xml` |
+| `cmn/authhist/dao/AuthChgHistDAO.java` | `cmn_auth_chg_hist` | `resources/mapper/AuthChgHistDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -280,18 +285,34 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - 활동정보구분·업무유형 코드는 `util/WorkHistCode.java` 한 곳에만 둔다.
   엑셀 열(`WorkHistExcelColumns`)은 화면 그리드(`workHistColumns.tsx`)와 차례를 맞춘다.
 
+### 이용 신청·권한 변경 규칙
+
+- **가입하면 승인대기(`04`)이고, 관리자가 승인해야 로그인된다.** 신청한 계정권한은 이력에만 적어 두고
+  `cmn_user.auth_cd` 는 승인할 때 바꾼다. 가입할 때 바로 넣으면 관리자 권한을 신청한 것만으로 관리자가 된다.
+- 승인·반려는 `updateAprvRslt` 가 대기 중인 줄만 바꾸고, 0 건이면 409 를 준다. 두 관리자가 함께 눌러도 한 번만 처리된다.
+- 승인대기·반려 상태는 이용 신청 처리로만 바꾼다. 계정 수정·권한 부여·부서 지정 API 는 400 으로 막는다.
+  여기서 정상으로 돌릴 수 있으면 승인 기록 없이 들어오게 된다.
+- 반려된 계정은 아이디·이메일 중복으로 세지 않는다. 같은 이메일을 인증하면 그 계정을 이어 쓴다(`updateReapply`).
+- **계정권한이나 업무권한을 바꾸는 코드를 만들면 `EgovAuthChgHistService.insertAuthChg` 를 같은 트랜잭션에서 부른다.**
+  처리 사유가 없으면 400 이다. 실제로 바뀌었을 때만 남긴다. 최초 승인은 이용신청이력에 남으므로 여기 적지 않는다.
+- 업무권한(`cmn_work_authority`)은 기록·표시용이다. **메뉴나 API 접근을 업무권한으로 가르지 않는다.**
+- 이력의 업무권한은 번호가 아니라 이름으로 적는다. 목록에서 이름을 바꾸거나 지워도 과거 기록은 그대로여야 한다.
+- `/api/auth/signup-options` 는 로그인 전에 열려 있다. 번호와 이름 말고 다른 값을 담지 않는다.
+- 승인결과 코드는 `util/AuthHistCode.java` 한 곳에만 둔다.
+  엑셀 열(`AuthHistExcelColumns`)은 화면 그리드(`authHistColumns.tsx`)와 차례를 맞춘다.
+
 ### 사용자 계정·직위 규칙
 
-- 계정상태는 `cmn_user.acnt_stts_cd` 하나로 판단한다 (`01` 정상, `02` 잠금, `03` 정지).
+- 계정상태는 `cmn_user.acnt_stts_cd` 하나로 판단한다 (`01` 정상, `02` 잠금, `03` 정지, `04` 승인대기, `05` 승인반려).
   코드값은 `cmn/user/util/AccountStatusCode.java` 한 곳에만 둔다.
   `use_yn` 은 상태를 바꿀 때 함께 맞출 뿐이고, **로그인 판단에는 쓰지 않는다.**
 - **`login()` 의 `noRollbackFor = UnauthorizedException.class` 를 지우지 않는다.**
   비밀번호가 틀리면 예외를 던지는데, 이게 없으면 올린 실패 횟수까지 되돌아가서 몇 번을 틀려도 잠기지 않는다.
 - 실패 횟수 증가와 잠금은 `updateLoginFail` 한 문장에서 한다. 읽고 나서 따로 쓰면 동시에 시도할 때 횟수를 놓친다.
-- 잠금·정지 여부는 **비밀번호가 맞을 때만** 알려 준다. 틀렸을 때는 늘 같은 문구를 준다.
+- 잠금·정지·승인대기·반려 여부는 **비밀번호가 맞을 때만** 알려 준다. 틀렸을 때는 늘 같은 문구를 준다.
 - 상태변경일시(`stts_chg_dt`)는 상태가 실제로 바뀔 때만 찍는다. 직위만 고쳤는데 날짜가 밀리면 안 된다.
 - 잠금·정지로 바꾸면 Refresh 토큰을 모두 폐기한다. `isAdmin` 도 정상 계정일 때만 참이다.
-- **본인의 권한과 계정상태는 바꾸지 못한다.** 되돌려 줄 관리자가 없을 수 있다.
+- **본인의 권한(업무권한 포함)과 계정상태는 바꾸지 못한다.** 되돌려 줄 관리자가 없을 수 있다.
 - 아이디 검색은 `LIKE` 특수문자(`%`, `_`)를 `!` 로 이스케이프한다. 아이디에 `_` 가 흔하다.
 - 직위 규칙은 부서와 같다. 쓰는 사용자가 남은 직위는 지우지 못하고, `use_yn` 을 `N` 으로 둔다.
 

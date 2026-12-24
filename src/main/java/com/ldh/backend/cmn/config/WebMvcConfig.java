@@ -44,6 +44,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/find-id",
                         "/api/auth/password/reset",
                         "/api/auth/signup",
+                        "/api/auth/signup-options",
                         "/api/auth/login",
                         "/api/auth/refresh",
                         "/api/auth/logout");
@@ -67,7 +68,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/depts/**",
                         "/api/jbps/**",
                         "/api/access-hist/**",
-                        "/api/work-hist/**")
+                        "/api/work-hist/**",
+                        "/api/work-auths/**",
+                        "/api/auth-hist/**")
                 .excludePathPatterns(
                         // 사이드바에 쓰는 내 메뉴 조회는 모든 로그인 사용자에게 열어 둔다.
                         "/api/menus/my",

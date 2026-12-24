@@ -16,6 +16,8 @@ import com.ldh.backend.cmn.menu.dto.MenuResponse;
 import com.ldh.backend.cmn.program.dto.ProgramRequest;
 import com.ldh.backend.cmn.program.dto.ProgramResponse;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
+import com.ldh.backend.cmn.user.dao.UserDAO;
+import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.exception.DuplicateException;
@@ -31,6 +33,9 @@ import com.ldh.backend.cmn.user.service.EgovUserService;
 @ActiveProfiles("h2")
 @Transactional
 class EgovMenuServiceTest {
+
+    @Autowired
+    private UserDAO userDAO;
 
     @Autowired
     private EgovMenuService menuService;
@@ -59,8 +64,11 @@ class EgovMenuServiceTest {
         loginService.sendEmailCode(email, EmailAuthPurpose.SIGNUP);
         String code = emailAuthDAO.selectLatestByEmail(email, EmailAuthPurpose.SIGNUP).orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
-        return loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
-                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
+        UserResponse user = loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
+                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+        // 관리자가 승인한 뒤의 계정으로 만들어 준다
+        userDAO.updateApproved(user.userId(), "USER");
+        return user;
     }
 
     @Test
@@ -74,7 +82,7 @@ class EgovMenuServiceTest {
                 .orElseThrow();
         assertThat(system.children()).extracting(MenuResponse::menuNm)
                 .containsExactly("메뉴관리", "공휴일관리", "부서관리", "접속이력조회",
-                        "직위관리", "사용자계정관리", "사용자활동이력");
+                        "직위관리", "사용자계정관리", "사용자활동이력", "업무권한관리", "접근권한이력조회");
         assertThat(system.children().get(0).programUrl()).isEqualTo("/system/menu");
     }
 
@@ -184,7 +192,8 @@ class EgovMenuServiceTest {
         UserResponse user = signup("grantme", "권한테스터");
         assertThat(userService.isAdmin(user.userId())).isFalse();
 
-        UserResponse granted = userService.updateUserAuthority(user.userId(), "ADMIN");
+        UserResponse granted = userService.updateUserAuthority(signup("granter", "부여자").userId(), user.userId(),
+                new UserAuthorityRequest("ADMIN", "담당자 변경"), "127.0.0.1");
 
         assertThat(granted.authCd()).isEqualTo("ADMIN");
         assertThat(userService.isAdmin(user.userId())).isTrue();
@@ -194,7 +203,8 @@ class EgovMenuServiceTest {
     void 없는_권한은_부여할_수_없다() {
         UserResponse user = signup("badauth", "없는권한");
 
-        assertThatThrownBy(() -> userService.updateUserAuthority(user.userId(), "NOPE"))
+        assertThatThrownBy(() -> userService.updateUserAuthority(user.userId(), user.userId(),
+                new UserAuthorityRequest("NOPE", "없는 권한"), "127.0.0.1"))
                 .isInstanceOf(NotFoundException.class);
     }
 

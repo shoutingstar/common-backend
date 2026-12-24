@@ -23,6 +23,7 @@ import com.ldh.backend.cmn.login.dto.EmailVerifyRequest;
 import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
+import com.ldh.backend.cmn.login.dto.SignupOptionsResponse;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
@@ -91,8 +92,14 @@ public class EgovLoginController {
 
     @PostMapping("/signup")
     @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
-    public UserResponse signup(@Valid @RequestBody SignupRequest request) {
-        return loginService.insertUser(request);
+    public UserResponse signup(@Valid @RequestBody SignupRequest request, HttpServletRequest httpRequest) {
+        return loginService.insertUser(request, ClientIpUtil.resolve(httpRequest));
+    }
+
+    /** 회원가입 화면에서 고를 목록. 로그인 전에 쓰므로 열어 둔 경로다. */
+    @GetMapping("/signup-options")
+    public SignupOptionsResponse signupOptions() {
+        return loginService.selectSignupOptions();
     }
 
     @PostMapping("/login")

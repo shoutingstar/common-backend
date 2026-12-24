@@ -35,6 +35,12 @@ public final class AccessHistCode {
     /** 실패사유 - 정지된 계정이다 */
     public static final String FAIL_INACTIVE_USER = "사용할 수 없는 계정";
 
+    /** 실패사유 - 이용 신청이 아직 승인되지 않았다 */
+    public static final String FAIL_WAITING_USER = "승인 대기 중인 계정";
+
+    /** 실패사유 - 이용 신청이 반려됐다 */
+    public static final String FAIL_REJECTED_USER = "승인이 반려된 계정";
+
     /** 접속 실패사유 - 관리자 화면을 일반사용자가 열었다 */
     public static final String FAIL_NO_PERMISSION = "접근 권한 없음";
     /** 처리 실패사유 - 입력값이 잘못됐다 */

@@ -16,6 +16,9 @@ public record UserAccountResponse(
         String jbpsNm,
         Long deptId,
         String deptNm,
+        Long workAuthId,
+        String workAuthNm,
+        String chrgWork,
         String acntSttsCd,
         String acntSttsNm,
         /** 계정상태가 마지막으로 바뀐 일시. 바뀐 적이 없으면 null 이다. */
@@ -32,6 +35,9 @@ public record UserAccountResponse(
                 user.getJbpsNm(),
                 user.getDeptId(),
                 user.getDeptNm(),
+                user.getWorkAuthId(),
+                user.getWorkAuthNm(),
+                user.getChrgWork(),
                 user.getAcntSttsCd(),
                 AccountStatusCode.name(user.getAcntSttsCd()),
                 user.getSttsChgDt());

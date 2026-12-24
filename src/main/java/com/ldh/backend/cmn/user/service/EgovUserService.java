@@ -11,6 +11,7 @@ import com.ldh.backend.cmn.user.dto.UserAccountPageResponse;
 import com.ldh.backend.cmn.user.dto.UserAccountRequest;
 import com.ldh.backend.cmn.user.dto.UserAccountResponse;
 import com.ldh.backend.cmn.user.dto.UserAccountSearchRequest;
+import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 
@@ -23,8 +24,8 @@ public interface EgovUserService {
     /** 사용자 일련번호로 사용자 정보를 조회한다. */
     UserResponse selectUser(Long userId);
 
-    /** 사용자에게 권한을 부여한다. */
-    UserResponse updateUserAuthority(Long userId, String authCd);
+    /** 사용자에게 권한을 부여한다. 권한이 바뀌면 처리 사유가 있어야 하고 권한변경이력에 남는다. */
+    UserResponse updateUserAuthority(Long adminUserId, Long userId, UserAuthorityRequest request, String accessIp);
 
     /** 관리자가 사용자의 소속 부서를 지정한다. deptId 가 null 이면 부서 미지정으로 되돌린다. */
     UserResponse updateUserDept(Long userId, Long deptId);
@@ -33,10 +34,11 @@ public interface EgovUserService {
     UserAccountPageResponse selectAccountList(UserAccountSearchRequest search);
 
     /**
-     * 관리자가 권한·직위·부서·계정상태를 바꾼다.
+     * 관리자가 권한·직위·부서·계정상태·업무권한·담당 업무를 바꾼다.
+     * 계정권한이나 업무권한이 바뀌면 처리 사유가 있어야 하고 권한변경이력에 남는다.
      * 본인의 권한과 계정상태는 바꿀 수 없다. 정상이 아닌 상태로 바꾸면 그 사용자의 로그인을 끊는다.
      */
-    UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request);
+    UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request, String accessIp);
 
     /** 마이페이지에 보여 줄 내 정보. */
     MyProfileResponse selectMyProfile(Long userId);

@@ -5,6 +5,7 @@ import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.PasswordResetRequest;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
+import com.ldh.backend.cmn.login.dto.SignupOptionsResponse;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 
@@ -34,8 +35,14 @@ public interface EgovLoginService {
      */
     void resetPassword(PasswordResetRequest request);
 
-    /** 회원가입. 비밀번호는 BCrypt 해시로 저장한다. */
-    UserResponse insertUser(SignupRequest request);
+    /** 회원가입 화면에서 고를 계정권한·부서·업무권한. */
+    SignupOptionsResponse selectSignupOptions();
+
+    /**
+     * 회원가입(이용 신청). 비밀번호는 BCrypt 해시로 저장한다.
+     * 승인대기 계정이 되고, 관리자가 승인해야 로그인할 수 있다.
+     */
+    UserResponse insertUser(SignupRequest request, String accessIp);
 
     /** 로그인. 성공 시 Access/Refresh 토큰을 발급한다. */
     LoginResult login(LoginRequest request, String accessIp);

@@ -74,7 +74,7 @@ class EgovJbpsServiceTest {
         user.setAuthCd("USER");
         user.setEmailVrfcYn("Y");
         userDAO.insert(user);
-        userDAO.updateAccount(user.getUserId(), "USER", jbps.jbpsId(), null, "01");
+        userDAO.updateAccount(user.getUserId(), "USER", jbps.jbpsId(), null, "01", null, null);
 
         assertThatThrownBy(() -> jbpsService.deleteJbps(jbps.jbpsId()))
                 .isInstanceOf(BadRequestException.class)

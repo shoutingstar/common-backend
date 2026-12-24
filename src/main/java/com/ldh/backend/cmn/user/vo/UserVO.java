@@ -57,6 +57,15 @@ public class UserVO implements Serializable {
     /** 직위명. cmn_jbps 를 조인해 읽기만 한다. */
     private String jbpsNm;
 
+    /** 업무권한 일련번호. 없으면 null */
+    private Long workAuthId;
+
+    /** 업무권한명. cmn_work_authority 를 조인해 읽기만 한다. */
+    private String workAuthNm;
+
+    /** 담당 업무 */
+    private String chrgWork;
+
     /** 계정상태코드 (AccountStatusCode) */
     private String acntSttsCd;
 
@@ -226,6 +235,30 @@ public class UserVO implements Serializable {
     /** 로그인할 수 있는 계정인지. 계정상태가 정상일 때만 그렇다. */
     public boolean isActive() {
         return AccountStatusCode.NORMAL.equals(acntSttsCd);
+    }
+
+    public Long getWorkAuthId() {
+        return workAuthId;
+    }
+
+    public void setWorkAuthId(Long workAuthId) {
+        this.workAuthId = workAuthId;
+    }
+
+    public String getWorkAuthNm() {
+        return workAuthNm;
+    }
+
+    public void setWorkAuthNm(String workAuthNm) {
+        this.workAuthNm = workAuthNm;
+    }
+
+    public String getChrgWork() {
+        return chrgWork;
+    }
+
+    public void setChrgWork(String chrgWork) {
+        this.chrgWork = chrgWork;
     }
 
     public String getAuthNm() {

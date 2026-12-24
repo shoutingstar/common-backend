@@ -19,6 +19,8 @@ public final class WorkHistCode {
     public static final String INFO_JBPS = "08";
     public static final String INFO_HOLIDAY = "09";
     public static final String INFO_HIST = "10";
+    public static final String INFO_WORK_AUTH = "11";
+    public static final String INFO_USE_APLY = "12";
 
     /** 업무유형 */
     public static final String TYPE_CREATE = "C";
@@ -32,17 +34,19 @@ public final class WorkHistCode {
     /** 이 경로 아래 화면에서 한 일은 관리자 업무다. */
     private static final String ADMIN_PAGE_PREFIX = "/system/";
 
-    private static final Map<String, String> INFO_NAMES = Map.of(
-            INFO_SCHEDULE, "일정",
-            INFO_PROFILE, "회원정보",
-            INFO_ACCOUNT, "사용자계정",
-            INFO_AUTHORITY, "권한",
-            INFO_MENU, "메뉴",
-            INFO_PROGRAM, "프로그램",
-            INFO_DEPT, "부서",
-            INFO_JBPS, "직위",
-            INFO_HOLIDAY, "공휴일",
-            INFO_HIST, "이력");
+    private static final Map<String, String> INFO_NAMES = Map.ofEntries(
+            Map.entry(INFO_SCHEDULE, "일정"),
+            Map.entry(INFO_PROFILE, "회원정보"),
+            Map.entry(INFO_ACCOUNT, "사용자계정"),
+            Map.entry(INFO_AUTHORITY, "권한"),
+            Map.entry(INFO_MENU, "메뉴"),
+            Map.entry(INFO_PROGRAM, "프로그램"),
+            Map.entry(INFO_DEPT, "부서"),
+            Map.entry(INFO_JBPS, "직위"),
+            Map.entry(INFO_HOLIDAY, "공휴일"),
+            Map.entry(INFO_HIST, "이력"),
+            Map.entry(INFO_WORK_AUTH, "업무권한"),
+            Map.entry(INFO_USE_APLY, "이용신청"));
 
     private static final Map<String, String> TYPE_NAMES = Map.of(
             TYPE_CREATE, "등록",

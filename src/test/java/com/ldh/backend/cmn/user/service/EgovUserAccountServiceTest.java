@@ -71,7 +71,7 @@ class EgovUserAccountServiceTest {
     }
 
     private UserAccountRequest status(String sttsCd) {
-        return new UserAccountRequest("USER", null, null, sttsCd);
+        return new UserAccountRequest("USER", null, null, sttsCd, null, null, "검증");
     }
 
     private List<String> search(String authCd, String sttsCd, String loginId) {
@@ -101,7 +101,7 @@ class EgovUserAccountServiceTest {
         insertUser("srch_admin", "ADMIN");
         Long suspended = insertUser("srch_user", "USER");
         insertUser("srchXuser", "USER");
-        userService.updateAccount(OTHER_ADMIN, suspended, status(AccountStatusCode.SUSPENDED));
+        userService.updateAccount(OTHER_ADMIN, suspended, status(AccountStatusCode.SUSPENDED), IP);
 
         assertThat(search("ADMIN", null, "srch")).containsExactly("srch_admin");
         assertThat(search(null, AccountStatusCode.SUSPENDED, "srch")).containsExactly("srch_user");
@@ -131,8 +131,8 @@ class EgovUserAccountServiceTest {
         Long jbpsId = jbpsService.insertJbps(new JbpsRequest("T_MGR", "과장", null, 1, "Y")).jbpsId();
         Long deptId = deptService.insertDept(new DeptRequest("T_DEV", "개발팀", null, 1, "Y")).deptId();
 
-        UserAccountResponse saved = userService.updateAccount(OTHER_ADMIN, userId,
-                new UserAccountRequest("ADMIN", jbpsId, deptId, AccountStatusCode.SUSPENDED));
+        UserAccountResponse saved = userService.updateAccount(insertUser("acnt_boss", "ADMIN"), userId,
+                new UserAccountRequest("ADMIN", jbpsId, deptId, AccountStatusCode.SUSPENDED, null, null, "검증"), IP);
 
         assertThat(saved.authCd()).isEqualTo("ADMIN");
         assertThat(saved.authNm()).isNotBlank();
@@ -149,16 +149,16 @@ class EgovUserAccountServiceTest {
         Long userId = insertUser("acnt_date", "USER");
 
         assertThat(userService.updateAccount(OTHER_ADMIN, userId,
-                status(AccountStatusCode.NORMAL)).sttsChgDt()).isNull();
+                status(AccountStatusCode.NORMAL), IP).sttsChgDt()).isNull();
 
-        userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.SUSPENDED));
+        userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.SUSPENDED), IP);
         OffsetDateTime old = OffsetDateTime.parse("2020-01-01T00:00:00Z");
         jdbcTemplate.update("UPDATE cmn_user SET stts_chg_dt = ? WHERE user_id = ?", old, userId);
 
         assertThat(userService.updateAccount(OTHER_ADMIN, userId,
-                status(AccountStatusCode.SUSPENDED)).sttsChgDt()).isEqualTo(old);
+                status(AccountStatusCode.SUSPENDED), IP).sttsChgDt()).isEqualTo(old);
         assertThat(userService.updateAccount(OTHER_ADMIN, userId,
-                status(AccountStatusCode.NORMAL)).sttsChgDt()).isAfter(old);
+                status(AccountStatusCode.NORMAL), IP).sttsChgDt()).isAfter(old);
     }
 
     @Test
@@ -166,7 +166,7 @@ class EgovUserAccountServiceTest {
         Long userId = insertUser("acnt_cut", "USER");
         LoginResult login = loginService.login(new LoginRequest("acnt_cut", PASSWORD), IP);
 
-        userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.SUSPENDED));
+        userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.SUSPENDED), IP);
 
         assertThatThrownBy(() -> loginService.refresh(login.tokens().refreshToken()))
                 .isInstanceOf(UnauthorizedException.class);
@@ -181,14 +181,14 @@ class EgovUserAccountServiceTest {
         Long deptId = deptService.insertDept(new DeptRequest("T_SELF", "본인팀", null, 1, "Y")).deptId();
 
         assertThatThrownBy(() -> userService.updateAccount(adminId, adminId,
-                new UserAccountRequest("USER", null, null, AccountStatusCode.NORMAL)))
+                new UserAccountRequest("USER", null, null, AccountStatusCode.NORMAL, null, null, "검증"), IP))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> userService.updateAccount(adminId, adminId,
-                new UserAccountRequest("ADMIN", null, null, AccountStatusCode.SUSPENDED)))
+                new UserAccountRequest("ADMIN", null, null, AccountStatusCode.SUSPENDED, null, null, "검증"), IP))
                 .isInstanceOf(BadRequestException.class);
         // 직위·부서는 본인 것도 바꿀 수 있다
         assertThat(userService.updateAccount(adminId, adminId,
-                new UserAccountRequest("ADMIN", null, deptId, AccountStatusCode.NORMAL)).deptNm())
+                new UserAccountRequest("ADMIN", null, deptId, AccountStatusCode.NORMAL, null, null, "검증"), IP).deptNm())
                 .isEqualTo("본인팀");
     }
 
@@ -196,16 +196,16 @@ class EgovUserAccountServiceTest {
     void rejectsUnknownValues() {
         Long userId = insertUser("acnt_bad", "USER");
 
-        assertThatThrownBy(() -> userService.updateAccount(OTHER_ADMIN, userId, status("99")))
+        assertThatThrownBy(() -> userService.updateAccount(OTHER_ADMIN, userId, status("99"), IP))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> userService.updateAccount(OTHER_ADMIN, userId,
-                new UserAccountRequest("NOPE", null, null, AccountStatusCode.NORMAL)))
+                new UserAccountRequest("NOPE", null, null, AccountStatusCode.NORMAL, null, null, "검증"), IP))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> userService.updateAccount(OTHER_ADMIN, userId,
-                new UserAccountRequest("USER", 999_999L, null, AccountStatusCode.NORMAL)))
+                new UserAccountRequest("USER", 999_999L, null, AccountStatusCode.NORMAL, null, null, "검증"), IP))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> userService.updateAccount(OTHER_ADMIN, userId,
-                new UserAccountRequest("USER", null, 999_999L, AccountStatusCode.NORMAL)))
+                new UserAccountRequest("USER", null, 999_999L, AccountStatusCode.NORMAL, null, null, "검증"), IP))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -246,7 +246,7 @@ class EgovUserAccountServiceTest {
             assertThat(userDAO.selectById(userId).orElseThrow().getSttsChgDt())
                     .isEqualTo(locked.getSttsChgDt());
 
-            userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.NORMAL));
+            userService.updateAccount(OTHER_ADMIN, userId, status(AccountStatusCode.NORMAL), IP);
             // 풀어 준 직후 한 번 틀렸다고 다시 잠기면 안 된다
             failLogin("acnt_lock", 1);
             assertThat(loginService.login(new LoginRequest("acnt_lock", PASSWORD), IP).user().loginId())

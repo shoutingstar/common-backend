@@ -21,6 +21,8 @@ common-backend
 │     ├─ menu/                        메뉴 트리
 │     ├─ program/                     화면(프로그램) URL
 │     ├─ authority/                   권한, 권한-메뉴 매핑
+│     ├─ workauth/                    업무권한 목록 (기록·표시용)
+│     ├─ authhist/                    이용 신청 승인, 이용신청·권한변경 이력
 │     ├─ schedule/                    일정관리 (개인·전사공용)
 │     └─ holiday/                     공휴일관리, 공공데이터 동기화
 ├─ src/main/resources
@@ -174,6 +176,20 @@ PostgreSQL 없이 인메모리 H2 로 띄우기:
 | 비밀번호 | 아래 규칙을 지켜야 하고, 확인란과 같아야 한다 |
 | 이메일 | 인증코드를 받아 확인까지 끝내야 신청이 된다 |
 | 주소 | 카카오 우편번호 검색으로 채우고 상세주소를 직접 적는다 |
+| 부서·업무권한 | 등록된 목록에서 고른다. 고르지 않아도 된다 |
+| 담당 업무 | 직접 적는다 (필수, 200자까지) |
+| 신청 계정권한 | 받고 싶은 권한을 고른다. 처음에는 일반사용자다 |
+
+### 관리자 승인
+
+**신청해도 바로 로그인되지 않는다.** 계정은 승인대기(`04`)로 만들어지고,
+관리자가 **시스템관리 > 접근권한이력조회 > 이용신청이력** 에서 승인해야 쓸 수 있다.
+
+- 신청한 계정권한은 승인할 때 비로소 붙는다. 관리자 권한을 신청해도 그 전까지는 아무 권한이 없다.
+- 반려하려면 처리 사유를 적어야 한다. 승인할 때는 적지 않아도 된다.
+- 반려된 사람은 **같은 이메일로** 다시 신청할 수 있다. 계정은 하나로 이어지고 신청 이력은 한 줄씩 따로 남는다.
+- 승인대기·반려 여부는 비밀번호가 맞을 때만 알려 준다.
+- 고를 목록(`GET /api/auth/signup-options`)은 로그인 전에 열려 있어 사용 중인 부서·업무권한·계정권한의 **이름**이 공개된다.
 
 ### 비밀번호 규칙
 
@@ -462,6 +478,8 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 | 접속이력 세 탭 조회 | 접속이력조회 | 조회 | 그 쪽에 내려간 줄 수 |
 | 접속이력 엑셀 | 접속이력조회 | 다운로드 | 엑셀에 담긴 줄 수 |
 | 활동이력 두 탭 조회·엑셀 | 사용자활동이력 | 조회·다운로드 | 내려간 줄 수 |
+| 이용신청·권한변경 이력 조회·엑셀 | 접근권한이력조회 | 조회·다운로드 | 내려간 줄 수 |
+| 이용 신청 승인·반려 | 접근권한이력조회 | 수정 | 1 |
 
 - 본인 마이페이지는 남기지 않는다.
 - **접속 결과**는 그 기능에 들어갈 권한이 있었는지, **처리 결과**는 들어가서 일이 끝났는지다.
@@ -503,16 +521,36 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 - **누가 했는지가 아니라 어느 화면에서 한 일인지로 가른다.** 관리자가 자기 일정을 등록하면 사용자 업무다.
   일반사용자가 관리자 API 를 부르다 막히면 관리자 업무에 실패("접근 권한 없음")로 남는다.
 - 등록·수정·삭제·다운로드만 남긴다. 조회는 남기지 않는다.
-- 활동 정보 구분은 다룬 정보의 종류다: 일정, 회원정보, 사용자계정, 권한, 메뉴, 프로그램, 부서, 직위, 공휴일, 이력.
+- 활동 정보 구분은 다룬 정보의 종류다: 일정, 회원정보, 사용자계정, 권한, 메뉴, 프로그램, 부서, 직위, 공휴일, 이력, 업무권한, 이용신청.
 - 업무 내용에는 무엇을 어떻게 바꿨는지 적는다. (`부서 수정: 개발팀(DEV) → 개발1팀(DEV)`)
 - **적지 않는 것:** 개인일정의 제목과 날짜(관리자에게도 보이지 않는 값이다), 비밀번호,
   바뀐 연락처·주소의 값(`내 정보 수정: 휴대전화번호, 주소` 처럼 항목 이름만 남는다).
 - 회원가입, 로그인 전 비밀번호 재설정, 로그인·로그아웃은 여기 남지 않는다. 로그인·로그아웃은 접속이력조회에 있다.
 - 엑셀은 접속이력과 같은 방식이다. 내려받은 일도 관리자 업무이력에 남는다.
 
+## 접근권한이력조회와 업무권한관리
+
+**시스템관리 > 접근권한이력조회** (`/system/auth-hist`, 관리자 전용)는 탭이 둘이다. 이용 신청의 승인·반려도 여기서 한다.
+
+| 탭 | 테이블 | 남는 것 | 검색조건 |
+| --- | --- | --- | --- |
+| 이용신청이력 | `cmn_use_aply_hist` | 신청 한 번에 한 줄. 승인·반려하면 그 줄이 채워진다 | 기간(신청일), 신청 계정권한, 승인 결과 |
+| 권한변경이력 | `cmn_auth_chg_hist` | 승인된 뒤에 계정권한이나 업무권한을 바꾼 일 | 기간, 계정권한(바뀌기 전이나 후) |
+
+- 승인하면서 처음 붙은 권한은 이용신청이력에만 남는다. 권한변경이력에는 그 뒤에 바꾼 것만 남는다.
+- 사용자계정관리나 메뉴관리에서 권한을 바꿀 때는 **처리 사유가 필수**다. 권한이 그대로면 묻지 않는다.
+- 이름·부서명·담당 업무·업무권한명은 그 당시의 값이다. 이 기능이 생기기 전의 가입과 권한 변경은 기록이 없다.
+- 이미 처리한 신청은 다시 처리하지 못한다(409). 승인한 계정을 막으려면 사용자계정관리에서 정지한다.
+- 처음 열면 최근 한 달이 보인다. 그보다 오래된 대기 신청은 기간을 넓혀야 나온다.
+- 엑셀은 접속이력과 같은 방식이고 머리글이 두 줄이다.
+
+**시스템관리 > 업무권한관리** (`/system/work-auth`)에서 고를 수 있는 업무권한을 등록한다. 처음에는 비어 있다.
+업무권한은 **기록과 표시용**이다. 어떤 메뉴를 볼 수 있는지는 지금처럼 계정권한만 정한다.
+쓰는 사용자가 남은 업무권한은 지워지지 않는다.
+
 ## 사용자계정관리와 직위관리
 
-- **시스템관리 > 사용자계정관리** (`/system/user`): 사용자의 권한·직위·부서·계정상태를 조회하고 고친다.
+- **시스템관리 > 사용자계정관리** (`/system/user`): 사용자의 권한·직위·부서·계정상태를 조회하고, 업무권한·담당 업무까지 고친다.
   검색조건은 계정권한, 계정상태, 아이디(부분일치, 대소문자 무시)다.
 - **시스템관리 > 직위관리** (`/system/jbps`): 고를 수 있는 직위를 등록한다. 처음에는 비어 있다.
   쓰는 사용자가 남은 직위는 지워지지 않는다.
@@ -522,6 +560,8 @@ $env:MAIL_ENABLED = "true"; $env:MAIL_USERNAME = "보내는계정@gmail.com"; $e
 | 정상 | `01` | 로그인할 수 있다 |
 | 잠금 | `02` | 비밀번호를 **5번 잇달아** 틀려 자동으로 잠겼다. 관리자가 정상으로 바꿔야 풀린다 |
 | 정지 | `03` | 관리자가 직접 막았다 |
+| 승인대기 | `04` | 이용 신청을 하고 승인을 기다린다. 접근권한이력조회에서만 바뀐다 |
+| 승인반려 | `05` | 이용 신청이 반려됐다. 같은 이메일로 다시 신청할 수 있다 |
 
 - 로그인에 성공하거나 관리자가 풀어 주면 실패 횟수는 0 으로 돌아간다.
   비밀번호를 재설정해도 잠금은 풀리지 않는다.
@@ -552,7 +592,7 @@ UPDATE cmn_user
 | `cmn_menu_authority` | 권한별로 보이는 메뉴 |
 | `cmn_user.auth_cd` | 사용자에게 부여한 권한 |
 
-- 사용자 한 명에게 권한 하나를 준다. 회원가입하면 `USER` 가 자동으로 붙는다.
+- 사용자 한 명에게 권한 하나를 준다. 이용 신청이 승인되면 신청한 권한이 붙는다.
 - 사이드바는 `GET /api/menus/my` 가 내려주는 트리를 그대로 그린다.
   서버가 권한에 맞춰 걸러 주므로 화면에서 다시 거르지 않는다.
 - 메뉴에 프로그램을 연결하지 않으면 클릭되지 않는 묶음(폴더) 메뉴가 된다.
@@ -561,10 +601,16 @@ UPDATE cmn_user
 
 ### 첫 관리자 만들기
 
-관리자가 한 명도 없으면 메뉴관리 화면에 들어갈 수 없다. 최초 한 번만 DB 로 지정한다.
+관리자가 한 명도 없으면 이용 신청을 승인할 사람도 없다. 가입 신청을 한 뒤 최초 한 번만 DB 로 승인한다.
 
 ```sql
-UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
+UPDATE cmn_user
+   SET auth_cd = 'ADMIN', acnt_stts_cd = '01', use_yn = 'Y', stts_chg_dt = CURRENT_TIMESTAMP
+ WHERE login_id = '<로그인ID>';
+
+UPDATE cmn_use_aply_hist
+   SET aprv_rslt_cd = 'A', aprv_dt = CURRENT_TIMESTAMP, prcs_rsn = '최초 관리자 DB 지정'
+ WHERE login_id = '<로그인ID>' AND aprv_rslt_cd = 'W';
 ```
 
 이후 권한 부여는 사용자계정관리 화면이나 메뉴관리 화면의 `사용자 권한` 탭에서 한다.
@@ -579,7 +625,8 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | POST | `/api/auth/email/verify` | 없음 | 이메일 인증코드 확인 (목적별) |
 | POST | `/api/auth/find-id` | 없음 | 아이디 찾기. 이메일 인증을 마쳐야 한다 |
 | POST | `/api/auth/password/reset` | 없음 | 비밀번호 재설정. 이메일 인증을 마쳐야 한다 |
-| POST | `/api/auth/signup` | 없음 | 회원가입. 이메일 인증을 마쳐야 되고 기본 권한 `USER` 가 부여된다 |
+| GET | `/api/auth/signup-options` | 없음 | 회원가입 화면에서 고를 계정권한·부서·업무권한 이름 |
+| POST | `/api/auth/signup` | 없음 | 회원가입(이용 신청). 이메일 인증을 마쳐야 되고, 관리자가 승인해야 로그인된다 |
 | POST | `/api/auth/login` | 없음 | 로그인. 토큰 2종을 httpOnly 쿠키로 내려준다 |
 | POST | `/api/auth/refresh` | Refresh 쿠키 | Access 토큰 재발급 (Refresh 토큰 회전) |
 | POST | `/api/auth/logout` | 없음 | Refresh 토큰 폐기 + 쿠키 삭제 |
@@ -615,7 +662,7 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | DELETE | `/api/holidays/{hldyId}` | 관리자 | 휴일 삭제 |
 | POST | `/api/holidays/sync?year=` | 관리자 | 공공데이터에서 그 해 법정공휴일을 받아 와 없는 것만 넣는다 |
 | GET | `/api/users` | 관리자 | 사용자 목록 |
-| PUT | `/api/users/{userId}/authority` | 관리자 | 사용자에게 권한 부여 |
+| PUT | `/api/users/{userId}/authority` | 관리자 | 사용자에게 권한 부여. 권한이 바뀌면 처리 사유(`prcsRsn`) 필수, 본인은 400 |
 | PUT | `/api/users/{userId}/dept` | 관리자 | 사용자의 소속 부서 지정 (`deptId: null` 이면 미지정) |
 | GET | `/api/depts` | 관리자 | 부서 목록 (소속 인원수 포함) |
 | GET | `/api/depts/{deptId}` | 관리자 | 부서 한 건 |
@@ -627,15 +674,22 @@ UPDATE cmn_user SET auth_cd = 'ADMIN' WHERE login_id = '<로그인ID>';
 | POST | `/api/jbps` | 관리자 | 직위 등록 (직위코드가 겹치면 409) |
 | PUT | `/api/jbps/{jbpsId}` | 관리자 | 직위 수정 |
 | DELETE | `/api/jbps/{jbpsId}` | 관리자 | 직위 삭제 (쓰는 사용자가 있으면 400) |
+| GET | `/api/work-auths`, `/api/work-auths/{workAuthId}` | 관리자 | 업무권한 목록(사용 인원수 포함), 한 건 |
+| POST | `/api/work-auths` | 관리자 | 업무권한 등록 (코드가 겹치면 409) |
+| PUT | `/api/work-auths/{workAuthId}` | 관리자 | 업무권한 수정 |
+| DELETE | `/api/work-auths/{workAuthId}` | 관리자 | 업무권한 삭제 (쓰는 사용자가 있으면 400) |
 | GET | `/api/users/accounts?authCd=&acntSttsCd=&loginId=&page=&size=` | 관리자 | 사용자 계정 목록 (한 쪽씩) |
 | GET | `/api/users/accounts/status-codes` | 관리자 | 계정상태 코드 목록 |
-| PUT | `/api/users/{userId}/account` | 관리자 | 권한·직위·부서·계정상태 수정. 본인의 권한·상태는 400 |
+| PUT | `/api/users/{userId}/account` | 관리자 | 권한·직위·부서·계정상태·업무권한·담당 업무 수정. 권한이 바뀌면 처리 사유 필수. 본인의 권한·상태는 400 |
 | GET | `/api/access-hist?fromDe=&toDe=&authCd=&rslt=&page=&size=` | 관리자 | 로그인 이력 조회 (한 쪽씩) |
 | GET | `/api/access-hist/excel?fromDe=&toDe=&authCd=&rslt=` | 관리자 | 로그인 이력 엑셀(.xlsx) 다운로드 |
 | GET | `/api/access-hist/page`, `/api/access-hist/page/excel` | 관리자 | 페이지 접속이력 조회·엑셀 (조건은 위와 같다) |
 | GET | `/api/access-hist/prvc`, `/api/access-hist/prvc/excel` | 관리자 | 개인정보 접속이력 조회·엑셀 (조건은 위와 같다) |
 | GET | `/api/work-hist/user?fromDe=&toDe=&authCd=&page=&size=`, `/api/work-hist/user/excel` | 관리자 | 사용자 업무이력 조회·엑셀 |
 | GET | `/api/work-hist/admin?fromDe=&toDe=&rslt=&page=&size=`, `/api/work-hist/admin/excel` | 관리자 | 관리자 업무이력 조회·엑셀 |
+| GET | `/api/auth-hist/use-aply?fromDe=&toDe=&authCd=&rslt=&page=&size=`, `/api/auth-hist/use-aply/excel` | 관리자 | 이용신청이력 조회·엑셀 (`rslt`: W 대기, A 승인, R 반려) |
+| PUT | `/api/auth-hist/use-aply/{useAplyHistId}` | 관리자 | 이용 신청 승인(A)·반려(R). 이미 처리했으면 409 |
+| GET | `/api/auth-hist/auth-chg?fromDe=&toDe=&authCd=&page=&size=`, `/api/auth-hist/auth-chg/excel` | 관리자 | 권한변경이력 조회·엑셀 |
 | POST | `/api/page-access` | 로그인 | 화면을 열었다고 알린다 (`pageUrl`) |
 | GET | `/actuator/health` | 없음 | Actuator 헬스체크 |
 

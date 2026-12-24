@@ -30,6 +30,7 @@ import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
 import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
+import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 
@@ -46,6 +47,9 @@ class EgovAccessHistServiceTest {
 
     private static final String PASSWORD = "password1234";
     private static final String IP = "192.168.0.50";
+
+    @Autowired
+    private UserDAO userDAO;
 
     @Autowired
     private EgovAccessHistService accessHistService;
@@ -69,8 +73,11 @@ class EgovAccessHistServiceTest {
         String code = emailAuthDAO.selectLatestByEmail(email, EmailAuthPurpose.SIGNUP)
                 .orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
-        return loginService.insertUser(new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
-                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
+        UserResponse user = loginService.insertUser(new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
+                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+        // 관리자가 승인한 뒤의 계정으로 만들어 준다
+        userDAO.updateApproved(user.userId(), "USER");
+        return user;
     }
 
     /** 오늘 기록을 전부 가져와 아이디로 거른다. */

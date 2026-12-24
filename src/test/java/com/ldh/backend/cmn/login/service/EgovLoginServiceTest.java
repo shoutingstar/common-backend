@@ -20,6 +20,7 @@ import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.PasswordResetRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
+import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 
 /** 회원가입 → 로그인 → 토큰 재발급 → 로그아웃 흐름을 인메모리 H2 로 확인한다. */
@@ -31,6 +32,9 @@ class EgovLoginServiceTest {
     private static final String PASSWORD = "password1234";
 
     @Autowired
+    private UserDAO userDAO;
+
+    @Autowired
     private EgovLoginService loginService;
 
     @Autowired
@@ -38,7 +42,7 @@ class EgovLoginServiceTest {
 
     private SignupRequest signupRequest(String loginId, String email) {
         return new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
-                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true);
+                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
     }
 
     /**
@@ -55,7 +59,10 @@ class EgovLoginServiceTest {
     private UserResponse signup(String loginId) {
         String email = loginId + "@example.com";
         completeEmailAuth(email);
-        return loginService.insertUser(signupRequest(loginId, email));
+        UserResponse user = loginService.insertUser(signupRequest(loginId, email), "127.0.0.1");
+        // 관리자가 승인한 뒤의 계정으로 만들어 준다
+        userDAO.updateApproved(user.userId(), "USER");
+        return user;
     }
 
     @Test
@@ -92,7 +99,7 @@ class EgovLoginServiceTest {
 
         // 이메일은 다르게 줘서 아이디 중복으로만 걸리게 한다.
         completeEmailAuth("another@example.com");
-        assertThatThrownBy(() -> loginService.insertUser(signupRequest("tester3", "another@example.com")))
+        assertThatThrownBy(() -> loginService.insertUser(signupRequest("tester3", "another@example.com"), "127.0.0.1"))
                 .isInstanceOf(DuplicateException.class)
                 .hasMessageContaining("로그인 ID");
     }
@@ -134,7 +141,7 @@ class EgovLoginServiceTest {
 
     @Test
     void 이메일_인증을_안_하면_가입되지_않는다() {
-        assertThatThrownBy(() -> loginService.insertUser(signupRequest("noverify", "noverify@example.com")))
+        assertThatThrownBy(() -> loginService.insertUser(signupRequest("noverify", "noverify@example.com"), "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("이메일 인증");
     }
@@ -147,7 +154,7 @@ class EgovLoginServiceTest {
                 .isInstanceOf(BadRequestException.class);
 
         // 인증이 안 끝났으니 가입도 막힌다.
-        assertThatThrownBy(() -> loginService.insertUser(signupRequest("wrongcode", "wrongcode@example.com")))
+        assertThatThrownBy(() -> loginService.insertUser(signupRequest("wrongcode", "wrongcode@example.com"), "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class);
     }
 
@@ -175,9 +182,9 @@ class EgovLoginServiceTest {
     void 비밀번호_확인이_다르면_거부한다() {
         completeEmailAuth("mismatch@example.com");
         SignupRequest request = new SignupRequest("mismatch", "홍길동", PASSWORD, "other12345",
-                "mismatch@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true);
+                "mismatch@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
 
-        assertThatThrownBy(() -> loginService.insertUser(request))
+        assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("비밀번호 확인");
     }
@@ -187,9 +194,9 @@ class EgovLoginServiceTest {
         completeEmailAuth("weakpw@example.com");
         // 영문+숫자 2종이면 10자 이상이어야 하는데 8자다.
         SignupRequest request = new SignupRequest("weakpw", "홍길동", "pass1234", "pass1234",
-                "weakpw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true);
+                "weakpw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
 
-        assertThatThrownBy(() -> loginService.insertUser(request))
+        assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class);
     }
 
@@ -198,18 +205,18 @@ class EgovLoginServiceTest {
         completeEmailAuth("mix3@example.com");
         // 영문+숫자+특수문자 3종이면 8자부터 된다.
         SignupRequest request = new SignupRequest("mix3user", "홍길동", "Passw0rd!", "Passw0rd!",
-                "mix3@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true);
+                "mix3@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
 
-        assertThat(loginService.insertUser(request).loginId()).isEqualTo("mix3user");
+        assertThat(loginService.insertUser(request, "127.0.0.1").loginId()).isEqualTo("mix3user");
     }
 
     @Test
     void 비밀번호에_아이디를_넣을_수_없다() {
         completeEmailAuth("samepw@example.com");
         SignupRequest request = new SignupRequest("samepw", "홍길동", "samepw!12345", "samepw!12345",
-                "samepw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true);
+                "samepw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
 
-        assertThatThrownBy(() -> loginService.insertUser(request))
+        assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("아이디");
     }

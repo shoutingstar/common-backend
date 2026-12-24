@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.workauth.dao.WorkAuthDAO">
+
+    <resultMap id="workAuthResultMap" type="WorkAuthVO">
+        <id     property="workAuthId"   column="work_auth_id"/>
+        <result property="workAuthCd"   column="work_auth_cd"/>
+        <result property="workAuthNm"   column="work_auth_nm"/>
+        <result property="workAuthDc"   column="work_auth_dc"/>
+        <result property="workAuthOrdr" column="work_auth_ordr"/>
+        <result property="useYn"    column="use_yn"/>
+        <result property="regDt"    column="reg_dt"/>
+        <result property="updDt"    column="upd_dt"/>
+        <result property="userCnt"  column="user_cnt"/>
+    </resultMap>
+
+    <sql id="workAuthColumns">
+        w.work_auth_id, w.work_auth_cd, w.work_auth_nm, w.work_auth_dc, w.work_auth_ordr, w.use_yn, w.reg_dt, w.upd_dt,
+        (SELECT COUNT(*) FROM cmn_user u WHERE u.work_auth_id = w.work_auth_id) AS user_cnt
+    </sql>
+
+    <select id="selectAll" resultMap="workAuthResultMap">
+        SELECT <include refid="workAuthColumns"/>
+          FROM cmn_work_authority w
+         ORDER BY w.work_auth_ordr, w.work_auth_nm
+    </select>
+
+    <select id="selectById" resultMap="workAuthResultMap">
+        SELECT <include refid="workAuthColumns"/>
+          FROM cmn_work_authority w
+         WHERE w.work_auth_id = #{workAuthId}
+    </select>
+
+    <!-- 수정할 때는 자기 자신을 빼고 세야 코드를 그대로 두고 이름만 고칠 수 있다. -->
+    <select id="countByWorkAuthCd" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_work_authority
+         WHERE work_auth_cd = #{workAuthCd}
+        <if test="exceptWorkAuthId != null">
+           AND work_auth_id &lt;&gt; #{exceptWorkAuthId}
+        </if>
+    </select>
+
+    <select id="countUsers" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_user
+         WHERE work_auth_id = #{workAuthId}
+    </select>
+
+    <insert id="insert" parameterType="WorkAuthVO"
+            useGeneratedKeys="true" keyProperty="workAuthId" keyColumn="work_auth_id">
+        INSERT INTO cmn_work_authority (work_auth_cd, work_auth_nm, work_auth_dc, work_auth_ordr, use_yn)
+        VALUES (#{workAuthCd}, #{workAuthNm}, #{workAuthDc}, #{workAuthOrdr}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="WorkAuthVO">
+        UPDATE cmn_work_authority
+           SET work_auth_cd   = #{workAuthCd},
+               work_auth_nm   = #{workAuthNm},
+               work_auth_dc   = #{workAuthDc},
+               work_auth_ordr = #{workAuthOrdr},
+               use_yn         = #{useYn},
+               upd_dt         = CURRENT_TIMESTAMP
+         WHERE work_auth_id = #{workAuthId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_work_authority
+         WHERE work_auth_id = #{workAuthId}
+    </delete>
+
+</mapper>

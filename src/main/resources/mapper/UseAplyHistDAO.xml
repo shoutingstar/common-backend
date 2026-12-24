@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.authhist.dao.UseAplyHistDAO">
+
+    <resultMap id="histResultMap" type="UseAplyHistVO">
+        <id     property="useAplyHistId"       column="use_aply_hist_id"/>
+        <result property="aplyDt"              column="aply_dt"/>
+        <result property="userId"              column="user_id"/>
+        <result property="loginId"             column="login_id"/>
+        <result property="userNm"              column="user_nm"/>
+        <result property="deptNm"              column="dept_nm"/>
+        <result property="chrgWork"            column="chrg_work"/>
+        <result property="aplyIp"              column="aply_ip"/>
+        <result property="aplyAuthCd"          column="aply_auth_cd"/>
+        <result property="aplyWorkAuthNm"      column="aply_work_auth_nm"/>
+        <result property="aprvRsltCd"          column="aprv_rslt_cd"/>
+        <result property="aprvDt"              column="aprv_dt"/>
+        <result property="mngrUserId"          column="mngr_user_id"/>
+        <result property="mngrLoginId"         column="mngr_login_id"/>
+        <result property="mngrNm"              column="mngr_nm"/>
+        <result property="prcsRsn"             column="prcs_rsn"/>
+        <result property="prcsIp"              column="prcs_ip"/>
+        <result property="aplyAuthNm"          column="aply_auth_nm"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="UseAplyHistVO"
+            useGeneratedKeys="true" keyProperty="useAplyHistId" keyColumn="use_aply_hist_id">
+        INSERT INTO cmn_use_aply_hist (
+               user_id, login_id, user_nm, dept_nm, chrg_work,
+               aply_ip, aply_auth_cd, aply_work_auth_nm, aprv_rslt_cd)
+        VALUES (#{userId}, #{loginId}, #{userNm}, #{deptNm}, #{chrgWork},
+                #{aplyIp}, #{aplyAuthCd}, #{aplyWorkAuthNm}, #{aprvRsltCd})
+    </insert>
+
+    <sql id="histSelect">
+        SELECT h.use_aply_hist_id, h.aply_dt, h.user_id, h.login_id, h.user_nm,
+               h.dept_nm, h.chrg_work, h.aply_ip, h.aply_auth_cd, h.aply_work_auth_nm,
+               h.aprv_rslt_cd, h.aprv_dt, h.mngr_user_id, h.mngr_login_id, h.mngr_nm,
+               h.prcs_rsn, h.prcs_ip,
+               a.auth_nm AS aply_auth_nm
+          FROM cmn_use_aply_hist h
+          LEFT JOIN cmn_authority a ON a.auth_cd = h.aply_auth_cd
+    </sql>
+
+    <select id="selectById" resultMap="histResultMap">
+        <include refid="histSelect"/>
+         WHERE h.use_aply_hist_id = #{useAplyHistId}
+    </select>
+
+    <!-- 대기 중인 것만 바꾼다. 두 관리자가 함께 눌러도 먼저 처리한 쪽만 남는다. -->
+    <update id="updateAprvRslt" parameterType="UseAplyHistVO">
+        UPDATE cmn_use_aply_hist
+           SET aprv_rslt_cd  = #{aprvRsltCd},
+               aprv_dt       = CURRENT_TIMESTAMP,
+               mngr_user_id  = #{mngrUserId},
+               mngr_login_id = #{mngrLoginId},
+               mngr_nm       = #{mngrNm},
+               prcs_rsn      = #{prcsRsn},
+               prcs_ip       = #{prcsIp}
+         WHERE use_aply_hist_id = #{useAplyHistId}
+           AND aprv_rslt_cd = 'W'
+    </update>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromDt != null">
+                AND h.aply_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND h.aply_dt &lt;= #{toDt}
+            </if>
+            <if test="authCd != null">
+                AND h.aply_auth_cd = #{authCd}
+            </if>
+            <if test="aprvRsltCd != null">
+                AND h.aprv_rslt_cd = #{aprvRsltCd}
+            </if>
+        </where>
+    </sql>
+
+    <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
+    <select id="selectList" resultMap="histResultMap">
+        <include refid="histSelect"/>
+        <include refid="searchWhere"/>
+         ORDER BY h.aply_dt DESC, h.use_aply_hist_id DESC
+        <if test="limit != null">
+         LIMIT #{limit} OFFSET #{offset}
+        </if>
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_use_aply_hist h
+        <include refid="searchWhere"/>
+    </select>
+
+</mapper>

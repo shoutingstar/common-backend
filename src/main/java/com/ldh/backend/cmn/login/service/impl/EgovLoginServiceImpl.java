@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ldh.backend.cmn.accesshist.service.EgovAccessHistService;
 import com.ldh.backend.cmn.accesshist.util.AccessHistCode;
+import com.ldh.backend.cmn.authhist.service.EgovUseAplyHistService;
+import com.ldh.backend.cmn.dept.service.EgovDeptService;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.login.dao.EmailAuthDAO;
 import com.ldh.backend.cmn.login.dto.EmailSendRequest;
@@ -19,6 +21,9 @@ import com.ldh.backend.cmn.login.dto.IdCheckResponse;
 import com.ldh.backend.cmn.login.dto.PasswordResetRequest;
 import com.ldh.backend.cmn.login.dto.LoginRequest;
 import com.ldh.backend.cmn.login.dto.LoginResult;
+import com.ldh.backend.cmn.login.dto.SignupOptionsResponse.AuthorityOption;
+import com.ldh.backend.cmn.login.dto.SignupOptionsResponse.Option;
+import com.ldh.backend.cmn.login.dto.SignupOptionsResponse;
 import com.ldh.backend.cmn.login.dto.SignupRequest;
 import com.ldh.backend.cmn.login.dto.TokenPair;
 import com.ldh.backend.cmn.user.dto.UserResponse;
@@ -37,6 +42,7 @@ import com.ldh.backend.cmn.login.vo.AuthTokenVO;
 import com.ldh.backend.cmn.login.vo.EmailAuthVO;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.vo.UserVO;
+import com.ldh.backend.cmn.workauth.service.EgovWorkAuthService;
 
 import io.jsonwebtoken.Claims;
 
@@ -60,11 +66,17 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
     private final EmailSender emailSender;
     private final PasswordEncoder passwordEncoder;
     private final EgovAccessHistService accessHistService;
+    private final EgovUseAplyHistService useAplyHistService;
+    private final EgovAuthorityService authorityService;
+    private final EgovDeptService deptService;
+    private final EgovWorkAuthService workAuthService;
     private final SecureRandom random = new SecureRandom();
 
     public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, EmailAuthDAO emailAuthDAO,
             JwtProvider jwtProvider, EmailSender emailSender, PasswordEncoder passwordEncoder,
-            EgovAccessHistService accessHistService) {
+            EgovAccessHistService accessHistService, EgovUseAplyHistService useAplyHistService,
+            EgovAuthorityService authorityService, EgovDeptService deptService,
+            EgovWorkAuthService workAuthService) {
         this.userDAO = userDAO;
         this.authTokenDAO = authTokenDAO;
         this.emailAuthDAO = emailAuthDAO;
@@ -72,6 +84,10 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         this.emailSender = emailSender;
         this.passwordEncoder = passwordEncoder;
         this.accessHistService = accessHistService;
+        this.useAplyHistService = useAplyHistService;
+        this.authorityService = authorityService;
+        this.deptService = deptService;
+        this.workAuthService = workAuthService;
     }
 
     @Override
@@ -184,8 +200,15 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
 
     @Override
     @Transactional
-    public UserResponse insertUser(SignupRequest request) {
-        if (userDAO.countByLoginId(request.loginId()) > 0) {
+    public UserResponse insertUser(SignupRequest request, String accessIp) {
+        // 반려된 사람이 같은 이메일로 다시 신청하면 그 계정을 이어 쓴다. 이메일은 아래에서 본인 것인지 확인한다.
+        UserVO rejected = userDAO.selectByEmail(request.email())
+                .filter(user -> AccountStatusCode.REJECTED.equals(user.getAcntSttsCd()))
+                .orElse(null);
+        boolean loginIdTaken = userDAO.selectByLoginId(request.loginId())
+                .filter(user -> rejected == null || !user.getUserId().equals(rejected.getUserId()))
+                .isPresent();
+        if (loginIdTaken) {
             throw new DuplicateException("이미 사용 중인 로그인 ID 입니다.");
         }
         if (!request.password().equals(request.passwordConfirm())) {
@@ -202,6 +225,7 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         if (emailAuthDAO.countVerified(request.email(), EmailAuthPurpose.SIGNUP) == 0) {
             throw new BadRequestException("이메일 인증을 먼저 끝내 주세요.");
         }
+        checkSignupOptions(request);
 
         UserVO user = new UserVO();
         user.setLoginId(request.loginId());
@@ -215,9 +239,23 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         user.setAddrDetail(request.addrDetail());
         user.setEmailVrfcYn("Y");
         user.setAgreeDt(OffsetDateTime.now());
-        // 가입 직후에는 일반사용자 권한을 준다. 관리자 권한은 메뉴관리 화면에서 따로 부여한다.
+        user.setDeptId(request.deptId());
+        user.setChrgWork(request.chrgWork().trim());
+        user.setWorkAuthId(request.aplyWorkAuthId());
+        // 신청한 계정권한은 승인할 때 붙인다. 그때까지는 일반사용자 권한만 가진 승인대기 계정이다.
         user.setAuthCd(EgovAuthorityService.DEFAULT_AUTH_CD);
-        userDAO.insert(user);
+        user.setAcntSttsCd(AccountStatusCode.WAITING);
+        if (rejected == null) {
+            userDAO.insert(user);
+        } else {
+            user.setUserId(rejected.getUserId());
+            if (userDAO.updateReapply(user) == 0) {
+                throw new DuplicateException("이미 가입에 사용된 이메일입니다.");
+            }
+        }
+        // 같은 인증으로 두 번 신청하지 못하게 만료시킨다.
+        emailAuthDAO.expireAllByEmail(request.email(), EmailAuthPurpose.SIGNUP);
+        useAplyHistService.insertUseAply(user.getUserId(), request.aplyAuthCd(), accessIp);
         leaveaTrace("user signed up: loginId=" + request.loginId());
         return UserResponse.from(getUserOrThrow(user.getUserId()));
     }
@@ -250,6 +288,16 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
             recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_LOCKED_USER, accessIp);
             leaveaTrace("login blocked(locked): loginId=" + request.loginId());
             throw new UnauthorizedException("비밀번호를 여러 번 틀려 잠긴 계정입니다. 관리자에게 문의하세요.");
+        }
+        if (AccountStatusCode.WAITING.equals(user.getAcntSttsCd())) {
+            recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_WAITING_USER, accessIp);
+            leaveaTrace("login blocked(waiting): loginId=" + request.loginId());
+            throw new UnauthorizedException("관리자 승인을 기다리는 계정입니다. 승인되면 로그인할 수 있습니다.");
+        }
+        if (AccountStatusCode.REJECTED.equals(user.getAcntSttsCd())) {
+            recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_REJECTED_USER, accessIp);
+            leaveaTrace("login blocked(rejected): loginId=" + request.loginId());
+            throw new UnauthorizedException("이용 신청이 반려된 계정입니다. 같은 이메일로 다시 신청할 수 있습니다.");
         }
         if (!user.isActive()) {
             recordLoginFail(request.loginId(), user, AccessHistCode.FAIL_INACTIVE_USER, accessIp);
@@ -300,6 +348,39 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
 
         authTokenDAO.revokeByValue(refreshToken);
         leaveaTrace("logout");
+    }
+
+    @Override
+    public SignupOptionsResponse selectSignupOptions() {
+        return new SignupOptionsResponse(
+                authorityService.selectAuthorityList().stream()
+                        .filter(authority -> "Y".equals(authority.useYn()))
+                        .map(authority -> new AuthorityOption(authority.authCd(), authority.authNm()))
+                        .toList(),
+                deptService.selectDeptList().stream()
+                        .filter(dept -> "Y".equals(dept.useYn()))
+                        .map(dept -> new Option(dept.deptId(), dept.deptNm()))
+                        .toList(),
+                workAuthService.selectWorkAuthList().stream()
+                        .filter(workAuth -> "Y".equals(workAuth.useYn()))
+                        .map(workAuth -> new Option(workAuth.workAuthId(), workAuth.workAuthNm()))
+                        .toList());
+    }
+
+    /** 고를 수 있는 값만 받는다. 화면을 거치지 않고 부르면 미사용 부서나 없는 권한이 올 수 있다. */
+    private void checkSignupOptions(SignupRequest request) {
+        SignupOptionsResponse options = selectSignupOptions();
+        if (options.authorities().stream().noneMatch(a -> a.authCd().equals(request.aplyAuthCd()))) {
+            throw new BadRequestException("신청할 수 없는 계정권한입니다.");
+        }
+        if (request.deptId() != null
+                && options.depts().stream().noneMatch(dept -> dept.id().equals(request.deptId()))) {
+            throw new BadRequestException("선택할 수 없는 부서입니다.");
+        }
+        if (request.aplyWorkAuthId() != null
+                && options.workAuths().stream().noneMatch(w -> w.id().equals(request.aplyWorkAuthId()))) {
+            throw new BadRequestException("신청할 수 없는 업무권한입니다.");
+        }
     }
 
     /** 빈 문자열은 DB 에 NULL 로 넣는다. 선택 입력 칸을 비워서 보낼 때를 위한 것이다. */

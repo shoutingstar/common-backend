@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.authhist.dao.AuthChgHistDAO">
+
+    <resultMap id="histResultMap" type="AuthChgHistVO">
+        <id     property="authChgHistId"       column="auth_chg_hist_id"/>
+        <result property="chgDt"               column="chg_dt"/>
+        <result property="bfrAuthCd"           column="bfr_auth_cd"/>
+        <result property="bfrWorkAuthNm"       column="bfr_work_auth_nm"/>
+        <result property="aftAuthCd"           column="aft_auth_cd"/>
+        <result property="aftWorkAuthNm"       column="aft_work_auth_nm"/>
+        <result property="userId"              column="user_id"/>
+        <result property="loginId"             column="login_id"/>
+        <result property="userNm"              column="user_nm"/>
+        <result property="deptNm"              column="dept_nm"/>
+        <result property="chrgWork"            column="chrg_work"/>
+        <result property="mngrUserId"          column="mngr_user_id"/>
+        <result property="mngrLoginId"         column="mngr_login_id"/>
+        <result property="mngrNm"              column="mngr_nm"/>
+        <result property="prcsRsn"             column="prcs_rsn"/>
+        <result property="prcsIp"              column="prcs_ip"/>
+        <result property="bfrAuthNm"           column="bfr_auth_nm"/>
+        <result property="aftAuthNm"           column="aft_auth_nm"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="AuthChgHistVO"
+            useGeneratedKeys="true" keyProperty="authChgHistId" keyColumn="auth_chg_hist_id">
+        INSERT INTO cmn_auth_chg_hist (
+               bfr_auth_cd, bfr_work_auth_nm, aft_auth_cd, aft_work_auth_nm, user_id,
+               login_id, user_nm, dept_nm, chrg_work, mngr_user_id,
+               mngr_login_id, mngr_nm, prcs_rsn, prcs_ip)
+        VALUES (#{bfrAuthCd}, #{bfrWorkAuthNm}, #{aftAuthCd}, #{aftWorkAuthNm}, #{userId},
+                #{loginId}, #{userNm}, #{deptNm}, #{chrgWork}, #{mngrUserId},
+                #{mngrLoginId}, #{mngrNm}, #{prcsRsn}, #{prcsIp})
+    </insert>
+
+    <sql id="histSelect">
+        SELECT h.auth_chg_hist_id, h.chg_dt, h.bfr_auth_cd, h.bfr_work_auth_nm, h.aft_auth_cd,
+               h.aft_work_auth_nm, h.user_id, h.login_id, h.user_nm, h.dept_nm,
+               h.chrg_work, h.mngr_user_id, h.mngr_login_id, h.mngr_nm, h.prcs_rsn,
+               h.prcs_ip,
+               b.auth_nm AS bfr_auth_nm, a.auth_nm AS aft_auth_nm
+          FROM cmn_auth_chg_hist h
+          LEFT JOIN cmn_authority b ON b.auth_cd = h.bfr_auth_cd
+          LEFT JOIN cmn_authority a ON a.auth_cd = h.aft_auth_cd
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromDt != null">
+                AND h.chg_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND h.chg_dt &lt;= #{toDt}
+            </if>
+            <!-- 그 권한에서 빠진 것과 그 권한을 받은 것을 모두 찾는다. -->
+            <if test="authCd != null">
+                AND (h.bfr_auth_cd = #{authCd} OR h.aft_auth_cd = #{authCd})
+            </if>
+        </where>
+    </sql>
+
+    <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
+    <select id="selectList" resultMap="histResultMap">
+        <include refid="histSelect"/>
+        <include refid="searchWhere"/>
+         ORDER BY h.chg_dt DESC, h.auth_chg_hist_id DESC
+        <if test="limit != null">
+         LIMIT #{limit} OFFSET #{offset}
+        </if>
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_auth_chg_hist h
+        <include refid="searchWhere"/>
+    </select>
+
+</mapper>

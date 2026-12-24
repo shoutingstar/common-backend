@@ -55,5 +55,19 @@ public record SignupRequest(
 
         /** 필수정보 수집·이용 동의. */
         @AssertTrue(message = "필수정보 수집·이용에 동의해야 가입할 수 있습니다.")
-        boolean agree) {
+        boolean agree,
+
+        /** 소속 부서. 고르지 않으면 null */
+        Long deptId,
+
+        @NotBlank(message = "담당 업무는 필수입니다.")
+        @Size(max = 200, message = "담당 업무는 200자까지 입력할 수 있습니다.")
+        String chrgWork,
+
+        /** 신청하는 계정권한. 관리자가 승인해야 붙는다. */
+        @NotBlank(message = "신청할 계정권한을 선택하세요.")
+        String aplyAuthCd,
+
+        /** 신청하는 업무권한. 고르지 않으면 null */
+        Long aplyWorkAuthId) {
 }

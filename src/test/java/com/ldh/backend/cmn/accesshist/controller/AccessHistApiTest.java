@@ -218,7 +218,7 @@ class AccessHistApiTest {
             assertThat(row.prcsRsltNm()).isEqualTo("실패");
             assertThat(row.prcsCnt()).isZero();
             assertThat(row.trgtList()).containsExactly("이름-apiadmin(apiadmin)");
-            assertThat(row.failRsn()).isEqualTo("본인의 계정권한과 계정상태는 바꿀 수 없습니다.");
+            assertThat(row.failRsn()).isEqualTo("본인의 권한과 계정상태는 바꿀 수 없습니다.");
         });
 
         // 우리 예외가 아닌 것은 문구를 옮기지 않는다

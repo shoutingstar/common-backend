@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.ldh.backend.cmn.accesshist.util.PrvcSubject;
+import com.ldh.backend.cmn.authhist.service.EgovAuthChgHistService;
 import com.ldh.backend.cmn.authority.dao.AuthorityDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.dept.dao.DeptDAO;
@@ -27,12 +28,14 @@ import com.ldh.backend.cmn.user.dto.UserAccountPageResponse;
 import com.ldh.backend.cmn.user.dto.UserAccountRequest;
 import com.ldh.backend.cmn.user.dto.UserAccountResponse;
 import com.ldh.backend.cmn.user.dto.UserAccountSearchRequest;
+import com.ldh.backend.cmn.user.dto.UserAuthorityRequest;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.util.ProfileImageStore;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 import com.ldh.backend.cmn.user.vo.UserVO;
+import com.ldh.backend.cmn.workauth.dao.WorkAuthDAO;
 import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /** 사용자 관리 비즈니스 로직. */
@@ -44,21 +47,26 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     private final AuthorityDAO authorityDAO;
     private final DeptDAO deptDAO;
     private final JbpsDAO jbpsDAO;
+    private final WorkAuthDAO workAuthDAO;
     // 비밀번호를 바꾸면 기존 토큰을 끊어야 해서 로그인 기능의 DAO 를 함께 쓴다.
     private final AuthTokenDAO authTokenDAO;
     private final PasswordEncoder passwordEncoder;
     private final ProfileImageStore profileImageStore;
+    private final EgovAuthChgHistService authChgHistService;
 
     public EgovUserServiceImpl(UserDAO userDAO, AuthorityDAO authorityDAO, DeptDAO deptDAO,
-            JbpsDAO jbpsDAO, AuthTokenDAO authTokenDAO,
-            PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore) {
+            JbpsDAO jbpsDAO, WorkAuthDAO workAuthDAO, AuthTokenDAO authTokenDAO,
+            PasswordEncoder passwordEncoder, ProfileImageStore profileImageStore,
+            EgovAuthChgHistService authChgHistService) {
         this.userDAO = userDAO;
         this.authorityDAO = authorityDAO;
         this.deptDAO = deptDAO;
         this.jbpsDAO = jbpsDAO;
+        this.workAuthDAO = workAuthDAO;
         this.authTokenDAO = authTokenDAO;
         this.passwordEncoder = passwordEncoder;
         this.profileImageStore = profileImageStore;
+        this.authChgHistService = authChgHistService;
     }
 
     @Override
@@ -73,15 +81,27 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     @Override
     @Transactional
-    public UserResponse updateUserAuthority(Long userId, String authCd) {
+    public UserResponse updateUserAuthority(Long adminUserId, Long userId, UserAuthorityRequest request,
+            String accessIp) {
+        String authCd = request.authCd();
         UserVO stored = getUserOrThrow(userId);
         recordTarget(stored);
+        checkApproved(stored);
         if (authorityDAO.countByCd(authCd) == 0) {
             throw new NotFoundException("권한을 찾을 수 없습니다. (authCd=" + authCd + ")");
         }
+        boolean authChanged = !authCd.equals(stored.getAuthCd());
+        if (authChanged && userId.equals(adminUserId)) {
+            throw new BadRequestException("본인의 권한과 계정상태는 바꿀 수 없습니다.");
+        }
+        String prcsRsn = checkedReason(authChanged, request.prcsRsn());
+
         userDAO.updateAuthority(userId, authCd);
         leaveaTrace("user authority granted: userId=" + userId + ", authCd=" + authCd);
         UserVO updated = getUserOrThrow(userId);
+        if (authChanged) {
+            authChgHistService.insertAuthChg(adminUserId, stored, updated, prcsRsn, accessIp);
+        }
         recordAccountChanges(stored, updated);
         return UserResponse.from(updated);
     }
@@ -187,18 +207,21 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
 
     @Override
     @Transactional
-    public UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request) {
+    public UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request,
+            String accessIp) {
         UserVO user = getUserOrThrow(userId);
         recordTarget(user);
+        checkApproved(user);
 
-        if (!AccountStatusCode.isValid(request.acntSttsCd())) {
+        if (!AccountStatusCode.isAssignable(request.acntSttsCd())) {
             throw new BadRequestException("계정상태가 올바르지 않습니다.");
         }
         // 스스로 권한을 내리거나 계정을 막으면 되돌려 줄 관리자가 없을 수 있다.
         if (userId.equals(adminUserId)
                 && (!request.authCd().equals(user.getAuthCd())
+                        || !Objects.equals(request.workAuthId(), user.getWorkAuthId())
                         || !request.acntSttsCd().equals(user.getAcntSttsCd()))) {
-            throw new BadRequestException("본인의 계정권한과 계정상태는 바꿀 수 없습니다.");
+            throw new BadRequestException("본인의 권한과 계정상태는 바꿀 수 없습니다.");
         }
         if (authorityDAO.countByCd(request.authCd()) == 0) {
             throw new NotFoundException("권한을 찾을 수 없습니다. (authCd=" + request.authCd() + ")");
@@ -210,8 +233,16 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
             throw new NotFoundException("부서를 찾을 수 없습니다. (deptId=" + request.deptId() + ")");
         }
 
+        if (request.workAuthId() != null && workAuthDAO.selectById(request.workAuthId()).isEmpty()) {
+            throw new NotFoundException("업무권한을 찾을 수 없습니다. (workAuthId=" + request.workAuthId() + ")");
+        }
+        boolean authChanged = !request.authCd().equals(user.getAuthCd())
+                || !Objects.equals(request.workAuthId(), user.getWorkAuthId());
+        String prcsRsn = checkedReason(authChanged, request.prcsRsn());
+        String chrgWork = request.chrgWork() == null ? null : blankToNull(request.chrgWork().trim());
+
         userDAO.updateAccount(userId, request.authCd(), request.jbpsId(), request.deptId(),
-                request.acntSttsCd());
+                request.acntSttsCd(), request.workAuthId(), chrgWork);
         if (!AccountStatusCode.NORMAL.equals(request.acntSttsCd())) {
             // 막은 계정이 남은 Refresh 토큰으로 계속 들어오지 못하게 한다.
             authTokenDAO.revokeAllByUserId(userId);
@@ -219,6 +250,9 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         leaveaTrace("user account updated: userId=" + userId + ", authCd=" + request.authCd()
                 + ", acntSttsCd=" + request.acntSttsCd() + ", by=" + adminUserId);
         UserVO updated = getUserOrThrow(userId);
+        if (authChanged) {
+            authChgHistService.insertAuthChg(adminUserId, user, updated, prcsRsn, accessIp);
+        }
         recordAccountChanges(user, updated);
         return UserAccountResponse.from(updated);
     }
@@ -228,6 +262,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     public UserResponse updateUserDept(Long userId, Long deptId) {
         UserVO stored = getUserOrThrow(userId);
         recordTarget(stored);
+        checkApproved(stored);
         // 부서를 비우는 것(미지정)은 허용한다. 값을 줬다면 있는 부서여야 한다.
         if (deptId != null && deptDAO.selectById(deptId).isEmpty()) {
             throw new NotFoundException("부서를 찾을 수 없습니다. (deptId=" + deptId + ")");
@@ -237,6 +272,21 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         UserVO updated = getUserOrThrow(userId);
         recordAccountChanges(stored, updated);
         return UserResponse.from(updated);
+    }
+
+    /** 승인 전 계정은 이용 신청 처리로만 바꾼다. 여기서 정상으로 돌리면 승인 기록 없이 들어오게 된다. */
+    private void checkApproved(UserVO user) {
+        if (!AccountStatusCode.isApproved(user.getAcntSttsCd())) {
+            throw new BadRequestException("승인되지 않은 계정입니다. 접근권한이력조회에서 이용 신청을 먼저 처리하세요.");
+        }
+    }
+
+    /** 권한이 바뀌면 처리 사유가 있어야 한다. 앞뒤 공백을 뺀 사유를 돌려준다. */
+    private static String checkedReason(boolean authChanged, String prcsRsn) {
+        if (authChanged && (prcsRsn == null || prcsRsn.isBlank())) {
+            throw new BadRequestException("권한을 바꾸려면 처리 사유를 입력하세요.");
+        }
+        return prcsRsn == null ? null : prcsRsn.trim();
     }
 
     /** 누구를 다루는지 업무 이력에 알려 둔다. 뒤에서 거절되어도 대상은 남는다. */
@@ -250,8 +300,10 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     private void recordAccountChanges(UserVO before, UserVO after) {
         List<String> changes = new ArrayList<>();
         addChange(changes, "계정권한", before.getAuthNm(), after.getAuthNm());
+        addChange(changes, "업무권한", before.getWorkAuthNm(), after.getWorkAuthNm());
         addChange(changes, "직위", before.getJbpsNm(), after.getJbpsNm());
         addChange(changes, "부서", before.getDeptNm(), after.getDeptNm());
+        addChange(changes, "담당 업무", before.getChrgWork(), after.getChrgWork());
         addChange(changes, "계정상태", AccountStatusCode.name(before.getAcntSttsCd()),
                 AccountStatusCode.name(after.getAcntSttsCd()));
         WorkHistContext.detail(PrvcSubject.label(before.getUserNm(), before.getLoginId()) + " - "

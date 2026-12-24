@@ -15,6 +15,9 @@
         <result property="authNm"       column="auth_nm"/>
         <result property="jbpsId"       column="jbps_id"/>
         <result property="jbpsNm"       column="jbps_nm"/>
+        <result property="workAuthId"   column="work_auth_id"/>
+        <result property="workAuthNm"   column="work_auth_nm"/>
+        <result property="chrgWork"     column="chrg_work"/>
         <result property="acntSttsCd"   column="acnt_stts_cd"/>
         <result property="sttsChgDt"    column="stts_chg_dt"/>
         <result property="useYn"        column="use_yn"/>
@@ -28,8 +31,8 @@
         u.user_id, u.login_id, u.user_nm, u.password, u.email, u.auth_cd, u.dept_id,
         u.mobile_no, u.tel_no, u.zip_cd, u.addr, u.addr_detail, u.email_vrfc_yn, u.agree_dt,
         u.profl_img_path, u.use_yn, u.login_fail_cnt, u.last_login_dt, u.reg_dt, u.upd_dt,
-        u.jbps_id, u.acnt_stts_cd, u.stts_chg_dt,
-        d.dept_nm, j.jbps_nm, a.auth_nm
+        u.jbps_id, u.work_auth_id, u.chrg_work, u.acnt_stts_cd, u.stts_chg_dt,
+        d.dept_nm, j.jbps_nm, w.work_auth_nm, a.auth_nm
     </sql>
 
     <!-- 부서명·직위명·권한명은 cmn_user 에 없다. 비어 있는 사용자도 빠지지 않게 LEFT JOIN 으로 붙인다. -->
@@ -37,6 +40,7 @@
         FROM cmn_user u
         LEFT JOIN cmn_dept d ON d.dept_id = u.dept_id
         LEFT JOIN cmn_jbps j ON j.jbps_id = u.jbps_id
+        LEFT JOIN cmn_work_authority w ON w.work_auth_id = u.work_auth_id
         LEFT JOIN cmn_authority a ON a.auth_cd = u.auth_cd
     </sql>
 
@@ -64,23 +68,71 @@
         SELECT COUNT(*)
           FROM cmn_user
          WHERE login_id = #{loginId}
+           AND acnt_stts_cd &lt;&gt; '05'
     </select>
 
     <select id="countByEmail" resultType="int">
         SELECT COUNT(*)
           FROM cmn_user
          WHERE email = #{email}
+           AND acnt_stts_cd &lt;&gt; '05'
     </select>
 
     <insert id="insert" parameterType="UserVO"
             useGeneratedKeys="true" keyProperty="userId" keyColumn="user_id">
         INSERT INTO cmn_user (login_id, user_nm, password, email, auth_cd,
                               mobile_no, tel_no, zip_cd, addr, addr_detail,
-                              email_vrfc_yn, agree_dt)
+                              email_vrfc_yn, agree_dt, dept_id, work_auth_id, chrg_work,
+                              acnt_stts_cd, use_yn)
         VALUES (#{loginId}, #{userNm}, #{password}, #{email}, #{authCd},
                 #{mobileNo}, #{telNo}, #{zipCd}, #{addr}, #{addrDetail},
-                #{emailVrfcYn}, #{agreeDt})
+                #{emailVrfcYn}, #{agreeDt}, #{deptId}, #{workAuthId}, #{chrgWork},
+                COALESCE(#{acntSttsCd}, '01'), CASE WHEN COALESCE(#{acntSttsCd}, '01') = '01' THEN 'Y' ELSE 'N' END)
     </insert>
+
+    <update id="updateReapply" parameterType="UserVO">
+        UPDATE cmn_user
+           SET login_id       = #{loginId},
+               user_nm        = #{userNm},
+               password       = #{password},
+               auth_cd        = #{authCd},
+               mobile_no      = #{mobileNo},
+               tel_no         = #{telNo},
+               zip_cd         = #{zipCd},
+               addr           = #{addr},
+               addr_detail    = #{addrDetail},
+               agree_dt       = #{agreeDt},
+               dept_id        = #{deptId},
+               work_auth_id   = #{workAuthId},
+               chrg_work      = #{chrgWork},
+               login_fail_cnt = 0,
+               acnt_stts_cd   = '04',
+               stts_chg_dt    = CURRENT_TIMESTAMP,
+               upd_dt         = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+           AND acnt_stts_cd = '05'
+    </update>
+
+    <update id="updateApproved">
+        UPDATE cmn_user
+           SET auth_cd      = #{authCd},
+               acnt_stts_cd = '01',
+               use_yn       = 'Y',
+               stts_chg_dt  = CURRENT_TIMESTAMP,
+               upd_dt       = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+           AND acnt_stts_cd = '04'
+    </update>
+
+    <update id="updateRejected">
+        UPDATE cmn_user
+           SET work_auth_id = NULL,
+               acnt_stts_cd = '05',
+               stts_chg_dt  = CURRENT_TIMESTAMP,
+               upd_dt       = CURRENT_TIMESTAMP
+         WHERE user_id = #{userId}
+           AND acnt_stts_cd = '04'
+    </update>
 
     <update id="updateLoginSuccess">
         UPDATE cmn_user
@@ -163,6 +215,8 @@
            SET auth_cd        = #{authCd},
                jbps_id        = #{jbpsId},
                dept_id        = #{deptId},
+               work_auth_id   = #{workAuthId},
+               chrg_work      = #{chrgWork},
                login_fail_cnt = CASE WHEN acnt_stts_cd &lt;&gt; '01' AND #{acntSttsCd} = '01' THEN 0 ELSE login_fail_cnt END,
                stts_chg_dt    = CASE WHEN acnt_stts_cd &lt;&gt; #{acntSttsCd} THEN CURRENT_TIMESTAMP ELSE stts_chg_dt END,
                use_yn         = CASE WHEN #{acntSttsCd} = '01' THEN 'Y' ELSE 'N' END,
@@ -174,6 +228,7 @@
     <select id="selectAll" resultMap="userResultMap">
         SELECT <include refid="userColumns"/>
         <include refid="userFrom"/>
+         WHERE u.acnt_stts_cd NOT IN ('04', '05')
          ORDER BY u.user_id
     </select>
 

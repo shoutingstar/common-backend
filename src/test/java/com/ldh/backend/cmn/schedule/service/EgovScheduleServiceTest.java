@@ -22,6 +22,7 @@ import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
 import com.ldh.backend.cmn.schedule.dto.ScheduleRequest;
 import com.ldh.backend.cmn.schedule.dto.ScheduleResponse;
 import com.ldh.backend.cmn.schedule.util.ScheduleCode;
+import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.user.dto.UserResponse;
 import com.ldh.backend.cmn.user.service.EgovUserService;
 
@@ -33,6 +34,9 @@ class EgovScheduleServiceTest {
 
     private static final LocalDate MONTH_FROM = LocalDate.of(2027, 3, 1);
     private static final LocalDate MONTH_TO = LocalDate.of(2027, 3, 31);
+
+    @Autowired
+    private UserDAO userDAO;
 
     @Autowired
     private EgovScheduleService scheduleService;
@@ -53,13 +57,16 @@ class EgovScheduleServiceTest {
         String code = emailAuthDAO.selectLatestByEmail(email, EmailAuthPurpose.SIGNUP)
                 .orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
-        return loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
-                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true));
+        UserResponse user = loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
+                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+        // 관리자가 승인한 뒤의 계정으로 만들어 준다
+        userDAO.updateApproved(user.userId(), "USER");
+        return user;
     }
 
     private Long admin(String loginId) {
         Long userId = signup(loginId, "관리자").userId();
-        userService.updateUserAuthority(userId, "ADMIN");
+        userDAO.updateAuthority(userId, "ADMIN");
         return userId;
     }
 
