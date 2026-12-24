@@ -73,13 +73,16 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth-hist/**",
                         "/api/administ-codes/**",
                         "/api/banners/**",
-                        "/api/inquiries/manage/**")
+                        "/api/inquiries/manage/**",
+                        "/api/codes/**")
                 .excludePathPatterns(
                         // 사이드바에 쓰는 내 메뉴 조회는 모든 로그인 사용자에게 열어 둔다.
                         "/api/menus/my",
                         // 메인화면 배너는 모든 로그인 사용자가 본다.
                         "/api/banners/main",
                         "/api/banners/*/image",
+                        // 선택란에 늘어놓을 코드 이름은 일반 사용자 화면에서도 쓴다.
+                        "/api/codes/*/names",
                         // 마이페이지는 본인 것만 다루므로 권한과 상관없이 열어 둔다.
                         // 대상은 토큰에서 꺼낸 본인이라 남의 정보에 닿지 않는다.
                         "/api/users/me",

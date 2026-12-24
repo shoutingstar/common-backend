@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail` |
 
 ## 1. 기본 개발 원칙
 
@@ -74,6 +74,7 @@ backend/
 | `cmn/administcode/` | 행정코드관리 (법정동·행정동), 법정동 공공데이터 동기화 | `/api/administ-codes/**` |
 | `cmn/banner/` | 배너관리, 메인화면 하단 배너 | `/api/banners/**` |
 | `cmn/inquiry/` | 1:1 문의 등록·조회, 관리자 답변 | `/api/inquiries/**` (관리자는 `/api/inquiries/manage/**`) |
+| `cmn/code/` | 공통코드·상세코드 관리, 코드 이름 조회 | `/api/codes/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -100,6 +101,7 @@ backend/
 | `cmn/administcode/dao/AdministCodeDAO.java` | `cmn_administ_code` | `resources/mapper/AdministCodeDAO.xml` |
 | `cmn/banner/dao/BannerDAO.java` | `cmn_banner` | `resources/mapper/BannerDAO.xml` |
 | `cmn/inquiry/dao/InquiryDAO.java` | `cmn_inquiry` | `resources/mapper/InquiryDAO.xml` |
+| `cmn/code/dao/CodeDAO.java` | `cmn_code`, `cmn_code_detail` | `resources/mapper/CodeDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -217,7 +219,7 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   그래서 이 기능만 `EgovHolidayServiceImpl` 에서 `userService.isAdmin` 으로 확인한다.
   새 기능을 만들 때 경로 전체가 관리자 전용이면 종전대로 `WebMvcConfig` 에 넣는다.
 - 휴일구분·출처구분·일정구분 코드값은 `util/HolidayCode.java`, `util/ScheduleCode.java`
-  한 곳에만 둔다. 공통코드 테이블이 생기면 그때 옮긴다.
+  한 곳에만 둔다. 이름은 공통코드에서 읽는다(아래 "공통코드 규칙").
 - 같은 날짜에 같은 이름의 휴일은 한 번만 들어간다. **날짜만으로 막지 않는다.**
   2025-05-05 처럼 어린이날과 부처님오신날이 겹치는 해가 실제로 있다.
 - **공공데이터 동기화는 이미 있는 날을 건드리지 않는다.** 덮어쓰면 관리자가 손으로
@@ -328,6 +330,17 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - 답변한 관리자 이름은 관리자에게만 준다 (`InquiryResponse.forWriter` / `forAdmin`).
 - 업무 이력에는 문의 제목만 적고 내용과 답변은 적지 않는다.
 - 처리상태 코드는 `util/InquiryStatus.java` 한 곳에만 둔다.
+
+### 공통코드 규칙
+
+- **코드값의 뜻은 자바, 이름은 DB 다.** 각 기능의 `util/*Code.java` 에는 상수와 유효성 검사만 두고,
+  이름은 `CodeNames` 로 읽는다. 자바나 화면에 코드 이름을 다시 적지 않는다.
+- 프로그램이 판단에 쓰는 코드를 더하면 상수와 `schema.sql` 의 시스템 코드 목록(`sys_yn = 'Y'`)을 **함께** 고친다.
+  한쪽만 고치면 `CodeApiTest` 가 실패한다. 새 코드ID 를 만들면 그 테스트의 목록에도 넣는다.
+- 판단에 쓰지 않고 고르기만 하는 값은 상수를 만들지 말고 공통코드관리 화면에서 등록해 `/api/codes/{codeId}/names` 로 읽는다.
+- `sys_yn` 은 요청으로 받지 않는다. 시스템 코드의 값을 지우거나 끄는 길을 열면 로그인·승인 같은 판단이 깨진다.
+- 시스템 코드 등록 SQL 은 없는 줄만 넣는다. 덮어쓰면 관리자가 바꾼 이름이 재기동 때 되돌아간다.
+- 상세코드를 바꾸는 코드를 만들면 `reloadNamesAfterCommit` 을 부른다. 확정 전에 갈아 끼우면 취소된 이름이 화면에 나온다.
 
 ### 이용 신청·권한 변경 규칙
 

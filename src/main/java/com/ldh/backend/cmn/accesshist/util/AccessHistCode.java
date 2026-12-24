@@ -1,8 +1,10 @@
 package com.ldh.backend.cmn.accesshist.util;
 
+import com.ldh.backend.cmn.code.util.CodeNames;
+
 /**
  * 접속이력 코드값.
- * 공통코드 테이블이 생기면 그때 옮긴다. 지금은 이 한 곳에만 둔다.
+ * 코드값의 뜻은 여기서 정하고, 이름은 공통코드(cmn_code_detail)에서 읽는다.
  */
 public final class AccessHistCode {
 
@@ -51,6 +53,10 @@ public final class AccessHistCode {
     /** 이력 테이블들의 fail_rsn 이 VARCHAR(200) 이다. */
     public static final int FAIL_RSN_MAX_LENGTH = 200;
 
+    /** 인증단계와 개인정보 처리유형의 공통코드ID. */
+    private static final String STEP_CODE_ID = "VRFC_STEP";
+    private static final String PRCS_TYPE_CODE_ID = "PRVC_PRCS_TYPE";
+
     private AccessHistCode() {
     }
 
@@ -66,37 +72,16 @@ public final class AccessHistCode {
 
     /** 화면에 보여 줄 인증단계 이름. */
     public static String stepName(String stepCd) {
-        if (STEP_FIRST.equals(stepCd)) {
-            return "1차 인증";
-        }
-        if (STEP_SECOND.equals(stepCd)) {
-            return "2차 인증";
-        }
-        return stepCd;
+        return CodeNames.name(STEP_CODE_ID, stepCd);
     }
 
     /** 화면에 보여 줄 개인정보 처리유형 이름. */
     public static String prcsTypeName(String prcsTypeCd) {
-        if (PRCS_READ.equals(prcsTypeCd)) {
-            return "조회";
-        }
-        if (PRCS_UPDATE.equals(prcsTypeCd)) {
-            return "수정";
-        }
-        if (PRCS_DOWNLOAD.equals(prcsTypeCd)) {
-            return "다운로드";
-        }
-        return prcsTypeCd;
+        return CodeNames.name(PRCS_TYPE_CODE_ID, prcsTypeCd);
     }
 
     /** 화면에 보여 줄 결과 이름. */
     public static String rsltName(String rsltCd) {
-        if (RSLT_SUCCESS.equals(rsltCd)) {
-            return "성공";
-        }
-        if (RSLT_FAIL.equals(rsltCd)) {
-            return "실패";
-        }
-        return rsltCd;
+        return CodeNames.name(CodeNames.RSLT, rsltCd);
     }
 }

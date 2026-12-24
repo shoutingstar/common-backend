@@ -1,10 +1,10 @@
 package com.ldh.backend.cmn.workhist.util;
 
-import java.util.Map;
+import com.ldh.backend.cmn.code.util.CodeNames;
 
 /**
  * 업무 이력 코드값.
- * 공통코드 테이블이 생기면 그때 옮긴다. 지금은 이 한 곳에만 둔다.
+ * 코드값의 뜻은 여기서 정하고, 이름은 공통코드(cmn_code_detail)에서 읽는다.
  */
 public final class WorkHistCode {
 
@@ -24,6 +24,7 @@ public final class WorkHistCode {
     public static final String INFO_ADMINIST_CODE = "13";
     public static final String INFO_BANNER = "14";
     public static final String INFO_INQUIRY = "15";
+    public static final String INFO_CODE = "16";
 
     /** 업무유형 */
     public static final String TYPE_CREATE = "C";
@@ -37,40 +38,21 @@ public final class WorkHistCode {
     /** 이 경로 아래 화면에서 한 일은 관리자 업무다. */
     private static final String ADMIN_PAGE_PREFIX = "/system/";
 
-    private static final Map<String, String> INFO_NAMES = Map.ofEntries(
-            Map.entry(INFO_SCHEDULE, "일정"),
-            Map.entry(INFO_PROFILE, "회원정보"),
-            Map.entry(INFO_ACCOUNT, "사용자계정"),
-            Map.entry(INFO_AUTHORITY, "권한"),
-            Map.entry(INFO_MENU, "메뉴"),
-            Map.entry(INFO_PROGRAM, "프로그램"),
-            Map.entry(INFO_DEPT, "부서"),
-            Map.entry(INFO_JBPS, "직위"),
-            Map.entry(INFO_HOLIDAY, "공휴일"),
-            Map.entry(INFO_HIST, "이력"),
-            Map.entry(INFO_WORK_AUTH, "업무권한"),
-            Map.entry(INFO_USE_APLY, "이용신청"),
-            Map.entry(INFO_ADMINIST_CODE, "행정코드"),
-            Map.entry(INFO_BANNER, "배너"),
-            Map.entry(INFO_INQUIRY, "문의"));
-
-    private static final Map<String, String> TYPE_NAMES = Map.of(
-            TYPE_CREATE, "등록",
-            TYPE_UPDATE, "수정",
-            TYPE_DELETE, "삭제",
-            TYPE_DOWNLOAD, "다운로드");
+    /** 활동정보구분과 업무유형의 공통코드ID. */
+    private static final String INFO_CODE_ID = "WORK_INFO_SE";
+    private static final String TYPE_CODE_ID = "WORK_TYPE";
 
     private WorkHistCode() {
     }
 
     /** 활동정보구분의 한글명. 모르는 코드면 코드값을 그대로 돌려준다. */
     public static String infoName(String infoSeCd) {
-        return INFO_NAMES.getOrDefault(infoSeCd, infoSeCd);
+        return CodeNames.name(INFO_CODE_ID, infoSeCd);
     }
 
     /** 업무유형의 한글명. 모르는 코드면 코드값을 그대로 돌려준다. */
     public static String typeName(String workTypeCd) {
-        return TYPE_NAMES.getOrDefault(workTypeCd, workTypeCd);
+        return CodeNames.name(TYPE_CODE_ID, workTypeCd);
     }
 
     /** 관리자 업무인지. 누가 했는지가 아니라 어느 화면에서 하는 일인지로 가른다. */

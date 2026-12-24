@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.code.dao.CodeDAO">
+
+    <resultMap id="codeResultMap" type="CodeVO">
+        <id     property="codeId"    column="code_id"/>
+        <result property="codeNm"    column="code_nm"/>
+        <result property="codeDc"    column="code_dc"/>
+        <result property="codeOrdr"  column="code_ordr"/>
+        <result property="sysYn"     column="sys_yn"/>
+        <result property="useYn"     column="use_yn"/>
+        <result property="regDt"     column="reg_dt"/>
+        <result property="updDt"     column="upd_dt"/>
+        <result property="detailCnt" column="detail_cnt"/>
+    </resultMap>
+
+    <resultMap id="detailResultMap" type="CodeDetailVO">
+        <id     property="codeId"  column="code_id"/>
+        <id     property="dtlCd"   column="dtl_cd"/>
+        <result property="dtlNm"   column="dtl_nm"/>
+        <result property="dtlDc"   column="dtl_dc"/>
+        <result property="dtlOrdr" column="dtl_ordr"/>
+        <result property="useYn"   column="use_yn"/>
+        <result property="regDt"   column="reg_dt"/>
+        <result property="updDt"   column="upd_dt"/>
+    </resultMap>
+
+    <sql id="selectCode">
+        SELECT c.code_id, c.code_nm, c.code_dc, c.code_ordr, c.sys_yn, c.use_yn, c.reg_dt, c.upd_dt,
+               (SELECT COUNT(*) FROM cmn_code_detail d WHERE d.code_id = c.code_id) AS detail_cnt
+          FROM cmn_code c
+    </sql>
+
+    <sql id="selectCodeDetail">
+        SELECT code_id, dtl_cd, dtl_nm, dtl_dc, dtl_ordr, use_yn, reg_dt, upd_dt
+          FROM cmn_code_detail
+    </sql>
+
+    <select id="selectAll" resultMap="codeResultMap">
+        <include refid="selectCode"/>
+         ORDER BY c.code_ordr, c.code_id
+    </select>
+
+    <select id="selectById" resultMap="codeResultMap">
+        <include refid="selectCode"/>
+         WHERE c.code_id = #{codeId}
+    </select>
+
+    <insert id="insert" parameterType="CodeVO">
+        INSERT INTO cmn_code (code_id, code_nm, code_dc, code_ordr, use_yn)
+        VALUES (#{codeId}, #{codeNm}, #{codeDc}, #{codeOrdr}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="CodeVO">
+        UPDATE cmn_code
+           SET code_nm   = #{codeNm},
+               code_dc   = #{codeDc},
+               code_ordr = #{codeOrdr},
+               use_yn    = #{useYn},
+               upd_dt    = CURRENT_TIMESTAMP
+         WHERE code_id = #{codeId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_code
+         WHERE code_id = #{codeId}
+    </delete>
+
+    <select id="selectAllDetails" resultMap="detailResultMap">
+        <include refid="selectCodeDetail"/>
+         ORDER BY code_id, dtl_ordr, dtl_cd
+    </select>
+
+    <select id="selectDetails" resultMap="detailResultMap">
+        <include refid="selectCodeDetail"/>
+         WHERE code_id = #{codeId}
+         ORDER BY dtl_ordr, dtl_cd
+    </select>
+
+    <select id="selectDetail" resultMap="detailResultMap">
+        <include refid="selectCodeDetail"/>
+         WHERE code_id = #{codeId}
+           AND dtl_cd = #{dtlCd}
+    </select>
+
+    <insert id="insertDetail" parameterType="CodeDetailVO">
+        INSERT INTO cmn_code_detail (code_id, dtl_cd, dtl_nm, dtl_dc, dtl_ordr, use_yn)
+        VALUES (#{codeId}, #{dtlCd}, #{dtlNm}, #{dtlDc}, #{dtlOrdr}, #{useYn})
+    </insert>
+
+    <update id="updateDetail" parameterType="CodeDetailVO">
+        UPDATE cmn_code_detail
+           SET dtl_nm   = #{dtlNm},
+               dtl_dc   = #{dtlDc},
+               dtl_ordr = #{dtlOrdr},
+               use_yn   = #{useYn},
+               upd_dt   = CURRENT_TIMESTAMP
+         WHERE code_id = #{codeId}
+           AND dtl_cd = #{dtlCd}
+    </update>
+
+    <delete id="deleteDetail">
+        DELETE FROM cmn_code_detail
+         WHERE code_id = #{codeId}
+           AND dtl_cd = #{dtlCd}
+    </delete>
+
+</mapper>

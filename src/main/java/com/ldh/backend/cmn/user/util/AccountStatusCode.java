@@ -1,12 +1,13 @@
 package com.ldh.backend.cmn.user.util;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+
+import com.ldh.backend.cmn.code.util.CodeNames;
 
 /**
  * 계정상태 코드값 (cmn_user.acnt_stts_cd).
- * 공통코드 테이블이 생기면 그때 옮긴다. 지금은 이 한 곳에만 둔다.
+ * 코드값의 뜻은 여기서 정하고, 이름은 공통코드(cmn_code_detail)에서 읽는다.
  */
 public final class AccountStatusCode {
 
@@ -24,21 +25,15 @@ public final class AccountStatusCode {
     /** 비밀번호를 잇달아 이만큼 틀리면 잠근다. */
     public static final int MAX_LOGIN_FAIL = 5;
 
-    private static final Map<String, String> NAMES = new LinkedHashMap<>();
-
-    static {
-        NAMES.put(NORMAL, "정상");
-        NAMES.put(LOCKED, "잠금");
-        NAMES.put(SUSPENDED, "정지");
-        NAMES.put(WAITING, "승인대기");
-        NAMES.put(REJECTED, "승인반려");
-    }
+    /** 계정상태의 공통코드ID. */
+    private static final String CODE_ID = "ACNT_STTS";
+    private static final Set<String> CODES = Set.of(NORMAL, LOCKED, SUSPENDED, WAITING, REJECTED);
 
     private AccountStatusCode() {
     }
 
     public static boolean isValid(String sttsCd) {
-        return NAMES.containsKey(sttsCd);
+        return sttsCd != null && CODES.contains(sttsCd);
     }
 
     /** 이용 신청이 승인된 계정인지. 승인 전에는 계정 관리 화면에서 고치지 못한다. */
@@ -53,11 +48,11 @@ public final class AccountStatusCode {
 
     /** 계정상태의 한글명. 모르는 코드면 코드값을 그대로 돌려준다. */
     public static String name(String sttsCd) {
-        return NAMES.getOrDefault(sttsCd, sttsCd);
+        return CodeNames.name(CODE_ID, sttsCd);
     }
 
     /** 상태 목록 (코드 → 한글명). 화면에 그대로 늘어놓으므로 순서를 지킨다. */
     public static Map<String, String> codes() {
-        return Collections.unmodifiableMap(NAMES);
+        return CodeNames.of(CODE_ID);
     }
 }

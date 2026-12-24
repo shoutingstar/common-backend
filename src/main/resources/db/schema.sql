@@ -396,6 +396,125 @@ COMMENT ON COLUMN cmn_banner.reg_dt      IS '등록일시';
 COMMENT ON COLUMN cmn_banner.upd_dt      IS '수정일시';
 
 -- ---------------------------------------------------------------------------
+-- 공통코드 / 공통코드 상세
+-- 전자정부 공통컴포넌트의 공통코드(COMTCCMMNCODE, COMTCCMMNDETAILCODE)를 토대로 한다.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cmn_code (
+    code_id   VARCHAR(30)              NOT NULL,
+    code_nm   VARCHAR(100)             NOT NULL,
+    code_dc   VARCHAR(300),
+    code_ordr SMALLINT                 NOT NULL DEFAULT 0,
+    sys_yn    CHAR(1)                  NOT NULL DEFAULT 'N',
+    use_yn    CHAR(1)                  NOT NULL DEFAULT 'Y',
+    reg_dt    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    upd_dt    TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_cmn_code PRIMARY KEY (code_id)
+);
+
+COMMENT ON COLUMN cmn_code.code_id   IS '공통코드 ID';
+COMMENT ON COLUMN cmn_code.code_nm   IS '공통코드명';
+COMMENT ON COLUMN cmn_code.code_dc   IS '공통코드 설명';
+COMMENT ON COLUMN cmn_code.code_ordr IS '정렬순서 (작을수록 먼저)';
+COMMENT ON COLUMN cmn_code.sys_yn    IS '시스템코드 여부 (Y:프로그램이 판단에 써서 이름만 바꿀 수 있다, N:자유롭게 관리)';
+COMMENT ON COLUMN cmn_code.use_yn    IS '사용여부 (Y/N)';
+COMMENT ON COLUMN cmn_code.reg_dt    IS '등록일시';
+COMMENT ON COLUMN cmn_code.upd_dt    IS '수정일시';
+
+CREATE TABLE IF NOT EXISTS cmn_code_detail (
+    code_id   VARCHAR(30)              NOT NULL,
+    dtl_cd    VARCHAR(30)              NOT NULL,
+    dtl_nm    VARCHAR(100)             NOT NULL,
+    dtl_dc    VARCHAR(300),
+    dtl_ordr  SMALLINT                 NOT NULL DEFAULT 0,
+    use_yn    CHAR(1)                  NOT NULL DEFAULT 'Y',
+    reg_dt    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    upd_dt    TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_cmn_code_detail PRIMARY KEY (code_id, dtl_cd),
+    CONSTRAINT fk_cmn_code_detail_code FOREIGN KEY (code_id) REFERENCES cmn_code (code_id)
+);
+
+COMMENT ON COLUMN cmn_code_detail.code_id  IS '공통코드 ID';
+COMMENT ON COLUMN cmn_code_detail.dtl_cd   IS '상세코드';
+COMMENT ON COLUMN cmn_code_detail.dtl_nm   IS '상세코드명';
+COMMENT ON COLUMN cmn_code_detail.dtl_dc   IS '상세코드 설명';
+COMMENT ON COLUMN cmn_code_detail.dtl_ordr IS '정렬순서 (작을수록 먼저)';
+COMMENT ON COLUMN cmn_code_detail.use_yn   IS '사용여부 (Y/N)';
+COMMENT ON COLUMN cmn_code_detail.reg_dt   IS '등록일시';
+COMMENT ON COLUMN cmn_code_detail.upd_dt   IS '수정일시';
+
+-- 프로그램이 쓰는 코드. 이미 있으면 건드리지 않으므로 화면에서 바꾼 이름이 되돌아가지 않는다.
+-- 자바의 코드 클래스에 값을 더하면 여기에도 한 줄 더한다 (CodeApiTest 가 지킨다).
+INSERT INTO cmn_code (code_id, code_nm, code_dc, code_ordr, sys_yn)
+SELECT v.code_id, v.code_nm, v.code_dc, v.code_ordr, 'Y'
+  FROM (VALUES
+        ('HLDY_SE', '휴일구분', '공휴일관리', 1),
+        ('SCHDL_SE', '일정구분', '일정관리', 2),
+        ('ZONE_SE', '행정구역구분', '행정코드관리', 3),
+        ('SRC_SE', '출처구분', '공휴일관리, 행정코드관리', 4),
+        ('ACNT_STTS', '계정상태', '사용자계정관리', 5),
+        ('APRV_RSLT', '승인결과', '접근권한이력조회', 6),
+        ('INQRY_STTS', '문의상태', '문의하기, 문의관리', 7),
+        ('RSLT', '처리결과', '접속이력조회, 사용자활동이력', 8),
+        ('VRFC_STEP', '인증단계', '접속이력조회', 9),
+        ('PRVC_PRCS_TYPE', '개인정보 처리유형', '접속이력조회', 10),
+        ('WORK_INFO_SE', '활동정보구분', '사용자활동이력', 11),
+        ('WORK_TYPE', '업무유형', '사용자활동이력', 12)
+       ) AS v (code_id, code_nm, code_dc, code_ordr)
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_code x WHERE x.code_id = v.code_id);
+
+INSERT INTO cmn_code_detail (code_id, dtl_cd, dtl_nm, dtl_ordr)
+SELECT v.code_id, v.dtl_cd, v.dtl_nm, v.dtl_ordr
+  FROM (VALUES
+        ('HLDY_SE', '01', '법정공휴일', 1),
+        ('HLDY_SE', '02', '임시공휴일', 2),
+        ('HLDY_SE', '03', '회사지정휴일', 3),
+        ('SCHDL_SE', '01', '개인일정', 1),
+        ('SCHDL_SE', '02', '전사공용일정', 2),
+        ('ZONE_SE', '01', '법정동', 1),
+        ('ZONE_SE', '02', '행정동', 2),
+        ('SRC_SE', '01', '공공데이터', 1),
+        ('SRC_SE', '02', '직접등록', 2),
+        ('ACNT_STTS', '01', '정상', 1),
+        ('ACNT_STTS', '02', '잠금', 2),
+        ('ACNT_STTS', '03', '정지', 3),
+        ('ACNT_STTS', '04', '승인대기', 4),
+        ('ACNT_STTS', '05', '승인반려', 5),
+        ('APRV_RSLT', 'W', '승인대기', 1),
+        ('APRV_RSLT', 'A', '승인', 2),
+        ('APRV_RSLT', 'R', '반려', 3),
+        ('INQRY_STTS', '01', '답변대기', 1),
+        ('INQRY_STTS', '02', '답변완료', 2),
+        ('RSLT', 'S', '성공', 1),
+        ('RSLT', 'F', '실패', 2),
+        ('VRFC_STEP', '01', '1차 인증', 1),
+        ('VRFC_STEP', '02', '2차 인증', 2),
+        ('PRVC_PRCS_TYPE', 'R', '조회', 1),
+        ('PRVC_PRCS_TYPE', 'U', '수정', 2),
+        ('PRVC_PRCS_TYPE', 'D', '다운로드', 3),
+        ('WORK_INFO_SE', '01', '일정', 1),
+        ('WORK_INFO_SE', '02', '회원정보', 2),
+        ('WORK_INFO_SE', '03', '사용자계정', 3),
+        ('WORK_INFO_SE', '04', '권한', 4),
+        ('WORK_INFO_SE', '05', '메뉴', 5),
+        ('WORK_INFO_SE', '06', '프로그램', 6),
+        ('WORK_INFO_SE', '07', '부서', 7),
+        ('WORK_INFO_SE', '08', '직위', 8),
+        ('WORK_INFO_SE', '09', '공휴일', 9),
+        ('WORK_INFO_SE', '10', '이력', 10),
+        ('WORK_INFO_SE', '11', '업무권한', 11),
+        ('WORK_INFO_SE', '12', '이용신청', 12),
+        ('WORK_INFO_SE', '13', '행정코드', 13),
+        ('WORK_INFO_SE', '14', '배너', 14),
+        ('WORK_INFO_SE', '15', '문의', 15),
+        ('WORK_INFO_SE', '16', '공통코드', 16),
+        ('WORK_TYPE', 'C', '등록', 1),
+        ('WORK_TYPE', 'U', '수정', 2),
+        ('WORK_TYPE', 'D', '삭제', 3),
+        ('WORK_TYPE', 'E', '다운로드', 4)
+       ) AS v (code_id, dtl_cd, dtl_nm, dtl_ordr)
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_code_detail x WHERE x.code_id = v.code_id AND x.dtl_cd = v.dtl_cd);
+
+-- ---------------------------------------------------------------------------
 -- 문의 (1:1 문의와 관리자 답변)
 -- 전자정부 공통컴포넌트의 Q&A(COMTNQAINFO)를 토대로 문의 한 건에 답변 하나를 둔다.
 -- 쓴 사람과 관리자만 본다. 첨부 이미지는 파일로 두고 여기에는 경로만 담는다.
@@ -629,7 +748,7 @@ COMMENT ON COLUMN cmn_user_work_hist.user_work_hist_id  IS '사용자업무이�
 COMMENT ON COLUMN cmn_user_work_hist.actv_dt            IS '활동 일시';
 COMMENT ON COLUMN cmn_user_work_hist.menu_nm            IS '활동 당시 메뉴 경로 (메뉴에 없는 화면이면 NULL)';
 COMMENT ON COLUMN cmn_user_work_hist.page_nm            IS '활동 당시 페이지명';
-COMMENT ON COLUMN cmn_user_work_hist.info_se_cd         IS '활동정보구분 (01:일정, 02:회원정보, 03:사용자계정, 04:권한, 05:메뉴, 06:프로그램, 07:부서, 08:직위, 09:공휴일, 10:이력, 11:업무권한, 12:이용신청, 13:행정코드, 14:배너, 15:문의)';
+COMMENT ON COLUMN cmn_user_work_hist.info_se_cd         IS '활동정보구분 (01:일정, 02:회원정보, 03:사용자계정, 04:권한, 05:메뉴, 06:프로그램, 07:부서, 08:직위, 09:공휴일, 10:이력, 11:업무권한, 12:이용신청, 13:행정코드, 14:배너, 15:문의, 16:공통코드)';
 COMMENT ON COLUMN cmn_user_work_hist.work_type_cd       IS '업무유형 (C:등록, U:수정, D:삭제, E:다운로드)';
 COMMENT ON COLUMN cmn_user_work_hist.work_cn            IS '업무내용';
 COMMENT ON COLUMN cmn_user_work_hist.user_id            IS '활동한 사용자 일련번호';
@@ -671,7 +790,7 @@ COMMENT ON COLUMN cmn_admin_work_hist.admin_work_hist_id IS '관리자업무이�
 COMMENT ON COLUMN cmn_admin_work_hist.actv_dt            IS '활동 일시';
 COMMENT ON COLUMN cmn_admin_work_hist.menu_nm            IS '활동 당시 메뉴 경로 (메뉴에 없는 화면이면 NULL)';
 COMMENT ON COLUMN cmn_admin_work_hist.page_nm            IS '활동 당시 페이지명';
-COMMENT ON COLUMN cmn_admin_work_hist.info_se_cd         IS '활동정보구분 (01:일정, 02:회원정보, 03:사용자계정, 04:권한, 05:메뉴, 06:프로그램, 07:부서, 08:직위, 09:공휴일, 10:이력, 11:업무권한, 12:이용신청, 13:행정코드, 14:배너, 15:문의)';
+COMMENT ON COLUMN cmn_admin_work_hist.info_se_cd         IS '활동정보구분 (01:일정, 02:회원정보, 03:사용자계정, 04:권한, 05:메뉴, 06:프로그램, 07:부서, 08:직위, 09:공휴일, 10:이력, 11:업무권한, 12:이용신청, 13:행정코드, 14:배너, 15:문의, 16:공통코드)';
 COMMENT ON COLUMN cmn_admin_work_hist.work_type_cd       IS '업무유형 (C:등록, U:수정, D:삭제, E:다운로드)';
 COMMENT ON COLUMN cmn_admin_work_hist.work_cn            IS '업무내용';
 COMMENT ON COLUMN cmn_admin_work_hist.user_id            IS '활동한 사용자 일련번호';
@@ -1024,3 +1143,21 @@ SELECT 'USER', m.menu_id
  WHERE m.menu_nm = '문의하기'
    AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
                     WHERE x.auth_cd = 'USER' AND x.menu_id = m.menu_id);
+
+INSERT INTO cmn_program (program_nm, program_url, program_dc)
+SELECT '공통코드관리', '/system/code', '공통코드·상세코드 관리 화면'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_program WHERE program_url = '/system/code');
+
+INSERT INTO cmn_menu (upper_menu_id, program_id, menu_nm, menu_ordr, menu_dc)
+SELECT (SELECT menu_id FROM cmn_menu WHERE menu_nm = '시스템관리' AND upper_menu_id IS NULL),
+       (SELECT program_id FROM cmn_program WHERE program_url = '/system/code'),
+       '공통코드관리', 13, '공통코드·상세코드 등록·수정·삭제'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_menu WHERE menu_nm = '공통코드관리');
+
+-- 공통코드관리는 관리자만 본다.
+INSERT INTO cmn_menu_authority (auth_cd, menu_id)
+SELECT 'ADMIN', m.menu_id
+  FROM cmn_menu m
+ WHERE m.menu_nm = '공통코드관리'
+   AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
+                    WHERE x.auth_cd = 'ADMIN' AND x.menu_id = m.menu_id);
