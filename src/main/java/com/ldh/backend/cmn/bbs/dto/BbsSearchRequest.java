@@ -1,5 +1,7 @@
 package com.ldh.backend.cmn.bbs.dto;
 
+import com.ldh.backend.cmn.util.LikePattern;
+
 /** 게시글 조회 조건. keyword 는 제목·내용·작성자 이름의 일부다. */
 public record BbsSearchRequest(String keyword, Integer page, Integer size) {
 
@@ -22,9 +24,6 @@ public record BbsSearchRequest(String keyword, Integer page, Integer size) {
 
     /** 부분일치 검색어. LIKE 특수문자는 글자 그대로 찾게 '!' 를 붙인다. */
     public String patternOrNull() {
-        if (keyword == null || keyword.isBlank()) {
-            return null;
-        }
-        return "%" + keyword.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return LikePattern.containsOrNull(keyword);
     }
 }

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.stplat.dao.StplatDAO">
+
+    <resultMap id="stplatResultMap" type="StplatVO">
+        <id     property="stplatId"     column="stplat_id"/>
+        <result property="frstStplatId" column="frst_stplat_id"/>
+        <result property="verNo"        column="ver_no"/>
+        <result property="stplatNm"     column="stplat_nm"/>
+        <result property="stplatCn"     column="stplat_cn"/>
+        <result property="esntlYn"      column="esntl_yn"/>
+        <result property="aplcDe"       column="aplc_de"/>
+        <result property="useYn"        column="use_yn"/>
+        <result property="regDt"        column="reg_dt"/>
+        <result property="updDt"        column="upd_dt"/>
+        <result property="agreCnt"      column="agre_cnt"/>
+    </resultMap>
+
+    <!-- 첫 버전의 frst_stplat_id 는 비어 있다. 자기 번호로 채워 읽는다. -->
+    <sql id="group">COALESCE(s.frst_stplat_id, s.stplat_id)</sql>
+
+    <sql id="columns">
+        s.stplat_id, <include refid="group"/> AS frst_stplat_id, s.ver_no, s.stplat_nm,
+        s.esntl_yn, s.aplc_de, s.use_yn, s.reg_dt, s.upd_dt
+    </sql>
+
+    <select id="selectList" resultMap="stplatResultMap">
+        SELECT <include refid="columns"/>,
+               (SELECT COUNT(DISTINCT a.user_id) FROM cmn_stplat_agre a
+                 WHERE a.stplat_id = s.stplat_id AND a.agre_yn = 'Y') AS agre_cnt
+          FROM cmn_stplat s
+         ORDER BY <include refid="group"/>, s.ver_no DESC
+    </select>
+
+    <select id="selectCurrent" resultMap="stplatResultMap">
+        SELECT <include refid="columns"/>, s.stplat_cn
+          FROM cmn_stplat s
+         WHERE s.use_yn = 'Y'
+           AND s.aplc_de &lt;= #{today}
+           AND NOT EXISTS (SELECT 1 FROM cmn_stplat n
+                            WHERE n.frst_stplat_id = <include refid="group"/>
+                              AND n.aplc_de &lt;= #{today}
+                              AND n.ver_no &gt; s.ver_no)
+         ORDER BY s.esntl_yn DESC, <include refid="group"/>
+    </select>
+
+    <select id="selectById" resultMap="stplatResultMap">
+        SELECT <include refid="columns"/>, s.stplat_cn
+          FROM cmn_stplat s
+         WHERE s.stplat_id = #{stplatId}
+    </select>
+
+    <select id="selectVersionsForUpdate" resultMap="stplatResultMap">
+        SELECT <include refid="columns"/>
+          FROM cmn_stplat s
+         WHERE s.stplat_id = #{frstStplatId}
+            OR s.frst_stplat_id = #{frstStplatId}
+         ORDER BY s.ver_no DESC
+           FOR UPDATE
+    </select>
+
+    <select id="countSameName" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_stplat s
+         WHERE s.stplat_nm = #{stplatNm}
+        <if test="frstStplatId != null">
+           AND <include refid="group"/> != #{frstStplatId}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="StplatVO"
+            useGeneratedKeys="true" keyProperty="stplatId" keyColumn="stplat_id">
+        INSERT INTO cmn_stplat (frst_stplat_id, ver_no, stplat_nm, stplat_cn, esntl_yn, aplc_de, use_yn)
+        VALUES (#{frstStplatId}, #{verNo}, #{stplatNm}, #{stplatCn}, #{esntlYn}, #{aplcDe}, #{useYn})
+    </insert>
+
+    <update id="update" parameterType="StplatVO">
+        UPDATE cmn_stplat
+           SET stplat_nm = #{stplatNm},
+               stplat_cn = #{stplatCn},
+               esntl_yn  = #{esntlYn},
+               aplc_de   = #{aplcDe},
+               upd_dt    = CURRENT_TIMESTAMP
+         WHERE stplat_id = #{stplatId}
+    </update>
+
+    <update id="updateUseYn">
+        UPDATE cmn_stplat
+           SET use_yn = #{useYn},
+               upd_dt = CURRENT_TIMESTAMP
+         WHERE stplat_id = #{frstStplatId}
+            OR frst_stplat_id = #{frstStplatId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_stplat
+         WHERE stplat_id = #{stplatId}
+    </delete>
+
+</mapper>

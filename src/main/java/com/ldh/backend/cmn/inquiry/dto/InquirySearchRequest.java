@@ -1,5 +1,7 @@
 package com.ldh.backend.cmn.inquiry.dto;
 
+import com.ldh.backend.cmn.util.LikePattern;
+
 import com.ldh.backend.cmn.inquiry.util.InquiryStatus;
 
 /** 문의 조회 조건. 비워 둔 항목은 가리지 않는다. */
@@ -28,9 +30,6 @@ public record InquirySearchRequest(String prcsSttsCd, String keyword, Integer pa
 
     /** 부분일치 검색어. LIKE 특수문자는 글자 그대로 찾게 '!' 를 붙인다. */
     public String patternOrNull() {
-        if (keyword == null || keyword.isBlank()) {
-            return null;
-        }
-        return "%" + keyword.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        return LikePattern.containsOrNull(keyword);
     }
 }

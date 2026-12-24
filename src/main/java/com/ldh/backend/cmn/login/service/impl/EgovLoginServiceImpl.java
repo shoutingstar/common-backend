@@ -34,6 +34,7 @@ import com.ldh.backend.cmn.login.dao.AuthTokenDAO;
 import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.login.service.EgovLoginService;
+import com.ldh.backend.cmn.stplat.service.EgovStplatService;
 import com.ldh.backend.cmn.util.JwtProvider;
 import com.ldh.backend.cmn.login.service.EmailSender;
 import com.ldh.backend.cmn.login.util.EmailAuthPurpose;
@@ -70,13 +71,15 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
     private final EgovAuthorityService authorityService;
     private final EgovDeptService deptService;
     private final EgovWorkAuthService workAuthService;
+    private final EgovStplatService stplatService;
     private final SecureRandom random = new SecureRandom();
 
     public EgovLoginServiceImpl(UserDAO userDAO, AuthTokenDAO authTokenDAO, EmailAuthDAO emailAuthDAO,
             JwtProvider jwtProvider, EmailSender emailSender, PasswordEncoder passwordEncoder,
             EgovAccessHistService accessHistService, EgovUseAplyHistService useAplyHistService,
             EgovAuthorityService authorityService, EgovDeptService deptService,
-            EgovWorkAuthService workAuthService) {
+            EgovWorkAuthService workAuthService,
+            EgovStplatService stplatService) {
         this.userDAO = userDAO;
         this.authTokenDAO = authTokenDAO;
         this.emailAuthDAO = emailAuthDAO;
@@ -88,6 +91,7 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         this.authorityService = authorityService;
         this.deptService = deptService;
         this.workAuthService = workAuthService;
+        this.stplatService = stplatService;
     }
 
     @Override
@@ -255,6 +259,7 @@ public class EgovLoginServiceImpl extends EgovAbstractServiceImpl implements Ego
         }
         // 같은 인증으로 두 번 신청하지 못하게 만료시킨다.
         emailAuthDAO.expireAllByEmail(request.email(), EmailAuthPurpose.SIGNUP);
+        stplatService.insertSignupAgre(user.getUserId(), request.agreedStplatIds(), accessIp);
         useAplyHistService.insertUseAply(user.getUserId(), request.aplyAuthCd(), accessIp);
         leaveaTrace("user signed up: loginId=" + request.loginId());
         return UserResponse.from(getUserOrThrow(user.getUserId()));

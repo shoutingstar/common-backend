@@ -22,7 +22,8 @@ import com.ldh.backend.cmn.program.vo.ProgramVO;
 public class PageNameResolver {
 
     /** 프로그램으로 등록하지 않는 공통 화면. */
-    private static final Map<String, String> COMMON_PAGES = Map.of("/", "홈", "/mypage", "마이페이지");
+    private static final Map<String, String> COMMON_PAGES = Map.of("/", "홈", "/mypage", "마이페이지",
+            "/stplat-agree", "약관 동의");
 
     private static final String MENU_SEPARATOR = " > ";
     private static final int MENU_NM_MAX_LENGTH = 300;

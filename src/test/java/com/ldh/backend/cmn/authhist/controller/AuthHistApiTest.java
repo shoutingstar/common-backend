@@ -125,7 +125,7 @@ class AuthHistApiTest {
         return """
                 {"loginId":"%s","userNm":"신청자","password":"%s","passwordConfirm":"%s","email":"%s",
                  "mobileNo":"010-1234-5678","telNo":"","zipCd":"06236","addr":"서울","addrDetail":"101호",
-                 "agree":true,"deptId":%s,"chrgWork":"급여 정산","aplyAuthCd":"%s","aplyWorkAuthId":%s}
+                 "agreedStplatIds":[1],"deptId":%s,"chrgWork":"급여 정산","aplyAuthCd":"%s","aplyWorkAuthId":%s}
                 """.formatted(loginId, PASSWORD, PASSWORD, email, dept, authCd, workAuth);
     }
 

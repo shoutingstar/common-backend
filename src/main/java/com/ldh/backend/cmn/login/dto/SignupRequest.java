@@ -1,6 +1,7 @@
 package com.ldh.backend.cmn.login.dto;
 
-import jakarta.validation.constraints.AssertTrue;
+import java.util.List;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -53,9 +54,8 @@ public record SignupRequest(
         @Size(max = 300)
         String addrDetail,
 
-        /** 필수정보 수집·이용 동의. */
-        @AssertTrue(message = "필수정보 수집·이용에 동의해야 가입할 수 있습니다.")
-        boolean agree,
+        /** 동의한 약관 번호. 필수 약관이 빠지지 않았는지는 서비스에서 확인한다. */
+        List<Long> agreedStplatIds,
 
         /** 소속 부서. 고르지 않으면 null */
         Long deptId,

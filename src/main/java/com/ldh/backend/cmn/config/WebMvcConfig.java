@@ -47,7 +47,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/signup-options",
                         "/api/auth/login",
                         "/api/auth/refresh",
-                        "/api/auth/logout");
+                        "/api/auth/logout",
+                        // 회원가입 화면에서 보여 줄 약관
+                        "/api/stplats/current");
 
         // 관리자 확인보다 앞에 둔다. 권한이 없어 막힌 시도도 이력에 남겨야 한다.
         registry.addInterceptor(prvcAccessInterceptor)
@@ -74,7 +76,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/administ-codes/**",
                         "/api/banners/**",
                         "/api/inquiries/manage/**",
-                        "/api/codes/**")
+                        "/api/codes/**",
+                        "/api/stplats/**")
                 .excludePathPatterns(
                         // 사이드바에 쓰는 내 메뉴 조회는 모든 로그인 사용자에게 열어 둔다.
                         "/api/menus/my",
@@ -83,6 +86,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/banners/*/image",
                         // 선택란에 늘어놓을 코드 이름은 일반 사용자 화면에서도 쓴다.
                         "/api/codes/*/names",
+                        // 약관 내용은 가입하는 사람이, 동의는 로그인한 본인이 쓴다.
+                        "/api/stplats/current",
+                        "/api/stplats/pending",
+                        "/api/stplats/agree",
                         // 마이페이지는 본인 것만 다루므로 권한과 상관없이 열어 둔다.
                         // 대상은 토큰에서 꺼낸 본인이라 남의 정보에 닿지 않는다.
                         "/api/users/me",

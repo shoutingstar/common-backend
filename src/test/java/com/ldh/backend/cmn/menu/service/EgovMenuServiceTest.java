@@ -65,7 +65,7 @@ class EgovMenuServiceTest {
         String code = emailAuthDAO.selectLatestByEmail(email, EmailAuthPurpose.SIGNUP).orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
         UserResponse user = loginService.insertUser(new SignupRequest(loginId, userNm, "Passw0rd!", "Passw0rd!",
-                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+                email, "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null), "127.0.0.1");
         // 관리자가 승인한 뒤의 계정으로 만들어 준다
         userDAO.updateApproved(user.userId(), "USER");
         return user;
@@ -83,7 +83,7 @@ class EgovMenuServiceTest {
         assertThat(system.children()).extracting(MenuResponse::menuNm)
                 .containsExactly("메뉴관리", "공휴일관리", "부서관리", "접속이력조회",
                         "직위관리", "사용자계정관리", "사용자활동이력", "업무권한관리", "접근권한이력조회",
-                        "행정코드관리", "배너관리", "문의관리", "공통코드관리");
+                        "행정코드관리", "배너관리", "문의관리", "공통코드관리", "약관관리");
         assertThat(system.children().get(0).programUrl()).isEqualTo("/system/menu");
     }
 

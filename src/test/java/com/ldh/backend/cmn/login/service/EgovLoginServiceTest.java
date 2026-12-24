@@ -3,6 +3,8 @@ package com.ldh.backend.cmn.login.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,7 +44,7 @@ class EgovLoginServiceTest {
 
     private SignupRequest signupRequest(String loginId, String email) {
         return new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
-                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
+                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null);
     }
 
     /**
@@ -182,7 +184,7 @@ class EgovLoginServiceTest {
     void 비밀번호_확인이_다르면_거부한다() {
         completeEmailAuth("mismatch@example.com");
         SignupRequest request = new SignupRequest("mismatch", "홍길동", PASSWORD, "other12345",
-                "mismatch@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
+                "mismatch@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null);
 
         assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class)
@@ -194,7 +196,7 @@ class EgovLoginServiceTest {
         completeEmailAuth("weakpw@example.com");
         // 영문+숫자 2종이면 10자 이상이어야 하는데 8자다.
         SignupRequest request = new SignupRequest("weakpw", "홍길동", "pass1234", "pass1234",
-                "weakpw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
+                "weakpw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null);
 
         assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class);
@@ -205,7 +207,7 @@ class EgovLoginServiceTest {
         completeEmailAuth("mix3@example.com");
         // 영문+숫자+특수문자 3종이면 8자부터 된다.
         SignupRequest request = new SignupRequest("mix3user", "홍길동", "Passw0rd!", "Passw0rd!",
-                "mix3@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
+                "mix3@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null);
 
         assertThat(loginService.insertUser(request, "127.0.0.1").loginId()).isEqualTo("mix3user");
     }
@@ -214,7 +216,7 @@ class EgovLoginServiceTest {
     void 비밀번호에_아이디를_넣을_수_없다() {
         completeEmailAuth("samepw@example.com");
         SignupRequest request = new SignupRequest("samepw", "홍길동", "samepw!12345", "samepw!12345",
-                "samepw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null);
+                "samepw@example.com", "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null);
 
         assertThatThrownBy(() -> loginService.insertUser(request, "127.0.0.1"))
                 .isInstanceOf(BadRequestException.class)

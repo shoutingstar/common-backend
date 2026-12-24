@@ -74,7 +74,7 @@ class EgovAccessHistServiceTest {
                 .orElseThrow().getVrfcCd();
         loginService.verifyEmailCode(email, code, EmailAuthPurpose.SIGNUP);
         UserResponse user = loginService.insertUser(new SignupRequest(loginId, "홍길동", PASSWORD, PASSWORD, email,
-                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", true, null, "공통 업무", "USER", null), "127.0.0.1");
+                "010-1234-5678", "", "06236", "서울 강남구 테헤란로 1", "101호", List.of(1L), null, "공통 업무", "USER", null), "127.0.0.1");
         // 관리자가 승인한 뒤의 계정으로 만들어 준다
         userDAO.updateApproved(user.userId(), "USER");
         return user;

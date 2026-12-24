@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.stplat.dao.StplatAgreDAO">
+
+    <resultMap id="agreResultMap" type="StplatAgreVO">
+        <id     property="stplatAgreId" column="stplat_agre_id"/>
+        <result property="stplatId"     column="stplat_id"/>
+        <result property="userId"       column="user_id"/>
+        <result property="loginId"      column="login_id"/>
+        <result property="userNm"       column="user_nm"/>
+        <result property="agreYn"       column="agre_yn"/>
+        <result property="agreDt"       column="agre_dt"/>
+        <result property="agreIp"       column="agre_ip"/>
+        <result property="stplatNm"     column="stplat_nm"/>
+        <result property="verNo"        column="ver_no"/>
+        <result property="esntlYn"      column="esntl_yn"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="StplatAgreVO">
+        INSERT INTO cmn_stplat_agre (stplat_id, user_id, login_id, user_nm, agre_yn, agre_ip)
+        VALUES (#{stplatId}, #{userId}, #{loginId}, #{userNm}, #{agreYn}, #{agreIp})
+    </insert>
+
+    <select id="selectAnswers" resultMap="agreResultMap">
+        SELECT stplat_id, MAX(agre_yn) AS agre_yn
+          FROM cmn_stplat_agre
+         WHERE user_id = #{userId}
+         GROUP BY stplat_id
+    </select>
+
+    <!-- 시행한 버전은 고칠 수 없으므로 약관 이름과 버전은 조인해도 동의한 당시와 같다. -->
+    <sql id="searchFrom">
+          FROM cmn_stplat_agre a
+          JOIN cmn_stplat s ON s.stplat_id = a.stplat_id
+        <where>
+            <if test="fromDt != null">
+                AND a.agre_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND a.agre_dt &lt;= #{toDt}
+            </if>
+            <if test="frstStplatId != null">
+                AND COALESCE(s.frst_stplat_id, s.stplat_id) = #{frstStplatId}
+            </if>
+            <if test="pattern != null">
+                AND (a.user_nm LIKE #{pattern} ESCAPE '!' OR a.login_id LIKE #{pattern} ESCAPE '!')
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectList" resultMap="agreResultMap">
+        SELECT a.stplat_agre_id, a.stplat_id, a.user_id, a.login_id, a.user_nm, a.agre_yn, a.agre_dt,
+               a.agre_ip, s.stplat_nm, s.ver_no, s.esntl_yn
+        <include refid="searchFrom"/>
+         ORDER BY a.stplat_agre_id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+        <include refid="searchFrom"/>
+    </select>
+
+</mapper>

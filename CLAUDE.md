@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail`, `cmn_bbs`, `cmn_bbs_file` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code`, `cmn_banner`, `cmn_inquiry`, `cmn_code`, `cmn_code_detail`, `cmn_bbs`, `cmn_bbs_file`, `cmn_stplat`, `cmn_stplat_agre` |
 
 ## 1. 기본 개발 원칙
 
@@ -76,6 +76,7 @@ backend/
 | `cmn/inquiry/` | 1:1 문의 등록·조회, 관리자 답변 | `/api/inquiries/**` (관리자는 `/api/inquiries/manage/**`) |
 | `cmn/code/` | 공통코드·상세코드 관리, 코드 이름 조회 | `/api/codes/**` |
 | `cmn/bbs/` | 게시판(공지사항·자유게시판), 첨부파일 | `/api/notices/**`, `/api/boards/**` |
+| `cmn/stplat/` | 약관 버전 관리, 가입·로그인할 때 동의 받기, 동의 이력 | `/api/stplats/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -104,6 +105,8 @@ backend/
 | `cmn/inquiry/dao/InquiryDAO.java` | `cmn_inquiry` | `resources/mapper/InquiryDAO.xml` |
 | `cmn/code/dao/CodeDAO.java` | `cmn_code`, `cmn_code_detail` | `resources/mapper/CodeDAO.xml` |
 | `cmn/bbs/dao/BbsDAO.java` | `cmn_bbs`, `cmn_bbs_file` | `resources/mapper/BbsDAO.xml` |
+| `cmn/stplat/dao/StplatDAO.java` | `cmn_stplat` | `resources/mapper/StplatDAO.xml` |
+| `cmn/stplat/dao/StplatAgreDAO.java` | `cmn_stplat_agre` | `resources/mapper/StplatAgreDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -130,6 +133,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 | `cmn/util/ClientIpUtil.java` | 접속지 IP 추출 (프록시 헤더를 먼저 본다) |
 | `cmn/util/DataGoKrApi.java` | 공공데이터포털 호출 공통 (서비스키 인코딩, 시간 제한, 거절 사유) |
+| `cmn/util/LikePattern.java` | 부분일치 검색어 (`%`, `_` 이스케이프). SQL 에는 `ESCAPE '!'` 를 붙인다 |
 | `cmn/util/ImageStore.java` | 올린 이미지 저장·읽기·삭제 (형식 판정, 경로 확인, 트랜잭션 뒤 정리). 프로필 사진·배너·문의가 함께 쓴다 |
 | `cmn/util/AttachFileStore.java` | 문서·그림 첨부파일 저장·찾기·삭제 (확장자와 내용 확인). 게시판이 쓴다 |
 | `cmn/util/UploadStorage.java` | 업로드 폴더에 쓰고 지우기, 폴더 밖 차단, 트랜잭션 뒤 정리. 위 두 저장소만 쓴다 |
@@ -345,6 +349,19 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - `sys_yn` 은 요청으로 받지 않는다. 시스템 코드의 값을 지우거나 끄는 길을 열면 로그인·승인 같은 판단이 깨진다.
 - 시스템 코드 등록 SQL 은 없는 줄만 넣는다. 덮어쓰면 관리자가 바꾼 이름이 재기동 때 되돌아간다.
 - 상세코드를 바꾸는 코드를 만들면 `reloadNamesAfterCommit` 을 부른다. 확정 전에 갈아 끼우면 취소된 이름이 화면에 나온다.
+
+### 약관 규칙
+
+- **시행일이 된 버전은 어떤 API 로도 고치거나 지우지 못하게 한다.** 동의한 글이 나중에 달라지면 무엇에 동의했는지 알 수 없다.
+  동의 이력이 약관명과 버전을 조인해서 읽는 것도 이 규칙 덕분이다. 사용여부만 바꿀 수 있다.
+- 한 줄이 버전 하나다. 같은 약관은 `frst_stplat_id`(첫 버전 번호)로 묶고, 첫 버전은 비어 있어 `COALESCE` 로 읽는다.
+- 시행 중인 버전은 저장하지 않고 사용여부·시행일·버전으로 구한다.
+  `StplatDAO.selectCurrent` 와 `selectStplatList` 의 상태 판정을 함께 고친다.
+- 버전을 더하거나 고칠 때는 `selectVersionsForUpdate` 로 그 약관을 먼저 잠근다. 시행 전 버전은 하나만 둔다.
+- 동의는 화면이 보낸 번호를 믿지 않고 **서버가 지금 물어야 할 약관**과 맞춰 본다. 필수가 빠지면 400 이다.
+- 동의 기록은 쌓기만 한다. 선택 약관은 동의하지 않은 것(`N`)도 남긴다. 줄이 없으면 아직 묻지 않은 것이다.
+- 재동의는 화면(`StplatGate`)에서만 막는다. 동의 여부로 API 를 막는 인터셉터는 없다.
+- 회원가입에서 수집하는 항목이 늘면 약관관리에서 개인정보 동의의 새 버전을 등록해야 한다. `schema.sql` 의 첫 약관은 고쳐도 이미 있는 DB 에 반영되지 않는다.
 
 ### 게시판 규칙
 
