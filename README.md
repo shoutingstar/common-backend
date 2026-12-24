@@ -30,6 +30,7 @@ common-backend
 │     ├─ bbs/                         게시판(공지사항·자유게시판)과 첨부파일
 │     ├─ stplat/                      약관 버전 관리, 동의 받기와 동의 이력
 │     ├─ ntcn/                        알림
+│     ├─ map/                         지도 (연속지적도, 브이월드 연동)
 │     ├─ schedule/                    일정관리 (개인·전사공용)
 │     └─ holiday/                     공휴일관리, 공공데이터 동기화
 ├─ src/main/resources
@@ -660,6 +661,34 @@ UPDATE cmn_user
 - 관리자 권한을 내리면 관리자 화면으로 가는 알림은 그때까지 받은 것도 보이지 않는다.
 - 신청한 사람이나 문의한 사람의 이름은 알림에 적지 않는다.
 
+## 지도
+
+연속지적도를 2D 와 3D 로 보여 준다. 데이터는 브이월드(국토교통부) 오픈API 에서 그때그때 받고, 우리 DB 에는 두지 않는다.
+**인증키가 없으면 지도 대신 안내문이 뜬다.**
+
+1. [브이월드](https://www.vworld.kr) 에 로그인해 `오픈API` → `인증키 발급` 에서 키를 신청한다.
+   서비스 URL 은 `http://localhost:5173` 으로 적는다. 다른 주소로 서비스하면 그 주소로 적는다.
+2. 받은 키를 `config/application.yml` 에 넣고 백엔드를 다시 켠다.
+
+   ```yaml
+   app:
+     map:
+       api-key: "발급받은인증키"
+       domain: "http://localhost:5173"
+   ```
+
+| 환경변수 | 기본값 | 설명 |
+| --- | --- | --- |
+| `VWORLD_API_KEY` | (빈 값) | 브이월드 인증키 |
+| `VWORLD_DOMAIN` | `http://localhost:5173` | 키를 발급받을 때 적은 서비스 URL. 다르면 브이월드가 거절한다 |
+| `VWORLD_BASE_URL` | `https://api.vworld.kr` | 바꿀 일은 거의 없다 |
+
+- 인증키는 로그인한 사용자의 브라우저에도 보인다. 배경지도와 3D 지도를 브라우저가 직접 부르기 때문이다.
+- 지적도 그림, 필지 정보, 주소 검색은 서버가 대신 부른다. 본 지적도 그림은 브라우저가 하루 동안 다시 쓴다.
+- 브이월드가 거절하면 그 사유를 화면에 그대로 보여 준다 (등록되지 않은 키, 서비스 URL 이 다름, 하루 한도를 넘김).
+- 개발키에는 만료일이 있다. 지나면 지도가 뜨지 않으니 브이월드에서 새로 받거나 늘린다.
+- 연속지적도는 참고용이다. 측량이나 법적 증빙에는 쓸 수 없다.
+
 ## 약관관리
 
 경로는 `/system/stplat`, 관리자 전용이다. 회원가입과 로그인할 때 동의받을 약관을 관리한다.
@@ -899,6 +928,10 @@ UPDATE cmn_use_aply_hist
 | GET | `/api/ntcns` | 로그인 | 내 최근 알림 20건과 안 읽은 수 |
 | PUT | `/api/ntcns/{ntcnId}/read` | 로그인 | 알림 하나를 읽음으로. 내 것이 아니면 404 |
 | PUT | `/api/ntcns/read-all?lastNtcnId=` | 로그인 | 그 알림까지 모두 읽음으로 |
+| GET | `/api/map/config` | 로그인 | 지도 설정 (인증키 등록 여부, 인증키, 서비스 URL) |
+| GET | `/api/map/cadastral/{z}/{x}/{y}?line=` | 로그인 | 연속지적도 그림 한 칸(PNG). `line=true` 는 3D 용 |
+| GET | `/api/map/parcel?lon=&lat=` | 로그인 | 그 위치의 필지 정보와 경계. 없으면 404 |
+| GET | `/api/map/addresses?keyword=` | 로그인 | 지번·도로명 주소 검색 |
 | GET | `/api/stplats/agrees` | 관리자 | 동의 이력 (`fromDe`, `toDe`, `stplatId`, `keyword`, `page`, `size`) |
 | POST | `/api/page-access` | 로그인 | 화면을 열었다고 알린다 (`pageUrl`) |
 | GET | `/actuator/health` | 없음 | Actuator 헬스체크 |

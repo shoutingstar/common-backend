@@ -1358,6 +1358,25 @@ SELECT 'ADMIN', m.menu_id
    AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
                     WHERE x.auth_cd = 'ADMIN' AND x.menu_id = m.menu_id);
 
+INSERT INTO cmn_program (program_nm, program_url, program_dc)
+SELECT '지도', '/map', '연속지적도 2D·3D 지도 화면'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_program WHERE program_url = '/map');
+
+INSERT INTO cmn_menu (upper_menu_id, program_id, menu_nm, menu_ordr, menu_dc)
+SELECT NULL,
+       (SELECT program_id FROM cmn_program WHERE program_url = '/map'),
+       '지도', 12, '연속지적도 2D·3D 지도'
+ WHERE NOT EXISTS (SELECT 1 FROM cmn_menu WHERE menu_nm = '지도');
+
+-- 지도는 모든 권한이 본다.
+INSERT INTO cmn_menu_authority (auth_cd, menu_id)
+SELECT a.auth_cd, m.menu_id
+  FROM cmn_authority a, cmn_menu m
+ WHERE a.auth_cd IN ('ADMIN', 'USER')
+   AND m.menu_nm = '지도'
+   AND NOT EXISTS (SELECT 1 FROM cmn_menu_authority x
+                    WHERE x.auth_cd = a.auth_cd AND x.menu_id = m.menu_id);
+
 -- ---------------------------------------------------------------------------
 -- 알림
 -- 받는 사람마다 한 줄이다. 읽은 때가 비어 있으면 읽지 않은 것이다.

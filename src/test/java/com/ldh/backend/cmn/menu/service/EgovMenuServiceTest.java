@@ -156,10 +156,10 @@ class EgovMenuServiceTest {
         UserResponse user = signup("menutester", "메뉴테스터");
         assertThat(user.authCd()).isEqualTo("USER");
 
-        // 기본 매핑으로는 공지사항·일정관리·자유게시판·문의하기만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
+        // 기본 매핑으로는 공지사항·일정관리·지도·자유게시판·문의하기만 보인다 (schema.sql 이 USER 권한에 걸어 둔다).
         assertThat(menuService.selectMyMenuTree(user.userId()))
                 .extracting(MenuResponse::menuNm)
-                .containsExactly("공지사항", "일정관리", "자유게시판", "문의하기");
+                .containsExactly("공지사항", "일정관리", "지도", "자유게시판", "문의하기");
 
         MenuResponse menu = menuService.insertMenu(
                 new MenuRequest(null, null, "일반업무", 1, null, "Y"));

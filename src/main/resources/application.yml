@@ -91,6 +91,13 @@ app:
     base-url: ${ADMINIST_CODE_BASE_URL:https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList}
     # 포털의 서비스키는 계정마다 하나라 공휴일과 같은 값을 쓴다. 활용신청은 API 마다 따로 해야 한다.
     service-key: ${app.holiday.service-key:}
+  map:
+    # 브이월드(vworld.kr, 국토교통부) 오픈API. 지도 화면의 배경지도·연속지적도·주소 검색·3D 지도가 쓴다.
+    base-url: ${VWORLD_BASE_URL:https://api.vworld.kr}
+    # 인증키는 소스에 두지 않는다. 비워 두면 지도 화면에 인증키가 없다는 안내만 나온다.
+    api-key: ${VWORLD_API_KEY:}
+    # 인증키를 발급받을 때 적은 서비스 URL. 다르면 브이월드가 요청을 거절한다.
+    domain: ${VWORLD_DOMAIN:http://localhost:5173}
   auth:
     # https 로 서비스할 때 true 로 바꾼다.
     cookie-secure: ${AUTH_COOKIE_SECURE:false}
