@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ldh.backend.cmn.jbps.dto.JbpsRequest;
 import com.ldh.backend.cmn.jbps.dto.JbpsResponse;
 import com.ldh.backend.cmn.jbps.service.EgovJbpsService;
+import com.ldh.backend.cmn.workhist.annotation.WorkHist;
+import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
 import jakarta.validation.Valid;
 
@@ -26,6 +28,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/jbps")
 public class EgovJbpsController {
+
+    /** 직위관리 화면 경로 (cmn_program.program_url). 업무 이력에 메뉴 이름으로 남는다. */
+    private static final String PAGE_URL = "/system/jbps";
 
     private final EgovJbpsService jbpsService;
 
@@ -44,17 +49,23 @@ public class EgovJbpsController {
     }
 
     @PostMapping
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_JBPS, type = WorkHistCode.TYPE_CREATE,
+            work = "직위 등록")
     @ResponseStatus(HttpStatus.CREATED)
     public JbpsResponse create(@Valid @RequestBody JbpsRequest request) {
         return jbpsService.insertJbps(request);
     }
 
     @PutMapping("/{jbpsId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_JBPS, type = WorkHistCode.TYPE_UPDATE,
+            work = "직위 수정")
     public JbpsResponse update(@PathVariable Long jbpsId, @Valid @RequestBody JbpsRequest request) {
         return jbpsService.updateJbps(jbpsId, request);
     }
 
     @DeleteMapping("/{jbpsId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_JBPS, type = WorkHistCode.TYPE_DELETE,
+            work = "직위 삭제")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long jbpsId) {
         jbpsService.deleteJbps(jbpsId);

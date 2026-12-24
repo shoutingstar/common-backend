@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.workhist.dao.UserWorkHistDAO">
+
+    <resultMap id="histResultMap" type="UserWorkHistVO">
+        <id     property="userWorkHistId"      column="user_work_hist_id"/>
+        <result property="actvDt"              column="actv_dt"/>
+        <result property="menuNm"              column="menu_nm"/>
+        <result property="pageNm"              column="page_nm"/>
+        <result property="infoSeCd"            column="info_se_cd"/>
+        <result property="workTypeCd"          column="work_type_cd"/>
+        <result property="workCn"              column="work_cn"/>
+        <result property="userId"              column="user_id"/>
+        <result property="authCd"              column="auth_cd"/>
+        <result property="loginId"             column="login_id"/>
+        <result property="userNm"              column="user_nm"/>
+        <result property="deptNm"              column="dept_nm"/>
+        <result property="accessIp"            column="access_ip"/>
+        <result property="authNm"              column="auth_nm"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="UserWorkHistVO"
+            useGeneratedKeys="true" keyProperty="userWorkHistId" keyColumn="user_work_hist_id">
+        INSERT INTO cmn_user_work_hist (
+               menu_nm, page_nm, info_se_cd, work_type_cd, work_cn,
+               user_id, auth_cd, login_id, user_nm, dept_nm,
+               access_ip)
+        VALUES (#{menuNm}, #{pageNm}, #{infoSeCd}, #{workTypeCd}, #{workCn},
+                #{userId}, #{authCd}, #{loginId}, #{userNm}, #{deptNm},
+                #{accessIp})
+    </insert>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="fromDt != null">
+                AND h.actv_dt &gt;= #{fromDt}
+            </if>
+            <if test="toDt != null">
+                AND h.actv_dt &lt;= #{toDt}
+            </if>
+            <if test="authCd != null">
+                AND h.auth_cd = #{authCd}
+            </if>
+        </where>
+    </sql>
+
+    <!-- limit 이 null 이면 페이징 없이 전부 준다 (엑셀 다운로드). -->
+    <select id="selectList" resultMap="histResultMap">
+        SELECT h.user_work_hist_id, h.actv_dt, h.menu_nm, h.page_nm, h.info_se_cd,
+               h.work_type_cd, h.work_cn, h.user_id, h.auth_cd, h.login_id,
+               h.user_nm, h.dept_nm, h.access_ip,
+               a.auth_nm
+          FROM cmn_user_work_hist h
+          LEFT JOIN cmn_authority a ON a.auth_cd = h.auth_cd
+        <include refid="searchWhere"/>
+         ORDER BY h.actv_dt DESC, h.user_work_hist_id DESC
+        <if test="limit != null">
+         LIMIT #{limit} OFFSET #{offset}
+        </if>
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_user_work_hist h
+        <include refid="searchWhere"/>
+    </select>
+
+</mapper>

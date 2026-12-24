@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ldh.backend.cmn.program.dto.ProgramRequest;
 import com.ldh.backend.cmn.program.dto.ProgramResponse;
 import com.ldh.backend.cmn.program.service.EgovProgramService;
+import com.ldh.backend.cmn.workhist.annotation.WorkHist;
+import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
 import jakarta.validation.Valid;
 
@@ -23,6 +25,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/programs")
 public class EgovProgramController {
+
+    /** 프로그램을 다루는 메뉴관리 화면 경로 (cmn_program.program_url). 업무 이력에 메뉴 이름으로 남는다. */
+    private static final String PAGE_URL = "/system/menu";
 
     private final EgovProgramService programService;
 
@@ -41,16 +46,22 @@ public class EgovProgramController {
     }
 
     @PostMapping
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_PROGRAM, type = WorkHistCode.TYPE_CREATE,
+            work = "프로그램 등록")
     public ResponseEntity<ProgramResponse> create(@Valid @RequestBody ProgramRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(programService.insertProgram(request));
     }
 
     @PutMapping("/{programId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_PROGRAM, type = WorkHistCode.TYPE_UPDATE,
+            work = "프로그램 수정")
     public ProgramResponse update(@PathVariable Long programId, @Valid @RequestBody ProgramRequest request) {
         return programService.updateProgram(programId, request);
     }
 
     @DeleteMapping("/{programId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_PROGRAM, type = WorkHistCode.TYPE_DELETE,
+            work = "프로그램 삭제")
     public ResponseEntity<Void> delete(@PathVariable Long programId) {
         programService.deleteProgram(programId);
         return ResponseEntity.noContent().build();

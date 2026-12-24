@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist` |
 
 ## 1. 기본 개발 원칙
 
@@ -70,6 +70,7 @@ backend/
 | `cmn/dept/` | 부서관리 (등록·수정·삭제) | `/api/depts/**` |
 | `cmn/jbps/` | 직위관리 (등록·수정·삭제) | `/api/jbps/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
+| `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
 각 폴더는 `controller` / `service` / `service/impl` / `dao` / `dto` / `vo` 구성을 따른다.
 `health` 는 DB 를 쓰지 않아 `dao` 가 없다.
@@ -91,6 +92,8 @@ backend/
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
+| `cmn/workhist/dao/UserWorkHistDAO.java` | `cmn_user_work_hist` | `resources/mapper/UserWorkHistDAO.xml` |
+| `cmn/workhist/dao/AdminWorkHistDAO.java` | `cmn_admin_work_hist` | `resources/mapper/AdminWorkHistDAO.xml` |
 
 XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘다.
 (예: `com.ldh.backend.cmn.user.dao.UserDAO`)
@@ -105,6 +108,8 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/interceptor/AuthInterceptor.java` | 보호 API 토큰 검증 |
 | `cmn/interceptor/AdminInterceptor.java` | 관리자 전용 API 권한 확인 |
 | `cmn/interceptor/PrvcAccessInterceptor.java` | `@PrvcAccess` 가 붙은 API 의 개인정보 접속이력 적재 |
+| `cmn/interceptor/WorkHistInterceptor.java` | `@WorkHist` 가 붙은 API 의 업무 이력 적재 |
+| `cmn/interceptor/HandledException.java` | 요청에서 난 예외를 봐 두었다가 두 이력의 실패 사유로 쓴다 |
 | `cmn/exception/` | `BadRequestException`(400), `UnauthorizedException`(401), `ForbiddenException`(403), `NotFoundException`(404), `DuplicateException`(409), 전역 예외 처리 |
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
@@ -260,6 +265,20 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
   쓰지 않게 된 부서는 `use_yn` 을 `N` 으로 둔다.
 - 사용자의 부서 지정은 `PUT /api/users/{userId}/dept` 다. `deptId` 를 `null` 로 보내면
   부서 미지정으로 되돌린다. 비우는 것은 허용하고, 값을 줬다면 있는 부서여야 한다.
+
+### 업무 이력 규칙
+
+- **등록·수정·삭제·다운로드 API 를 만들면 `@WorkHist` 를 붙인다.** 빠뜨린 등록·수정·삭제 API 는
+  `WorkHistApiTest.everyWritingApiIsRecorded` 가 잡는다. 다운로드는 GET 이라 잡지 못하니 직접 챙긴다.
+- 사용자 업무인지 관리자 업무인지는 `pageUrl` 이 `/system/` 으로 시작하는지로 갈린다. 누가 했는지로 가르지 않는다.
+- 무엇을 바꿨는지는 ServiceImpl 에서 `WorkHistContext.detail` 로 알려 준다. 바뀌기 전 값은 서비스만 알기 때문이다.
+  실패도 남으므로 거절하는 검사보다 먼저 부른다. 다른 사용자를 다루면 `WorkHistContext.target` 도 부른다.
+- **업무 내용에 개인일정의 제목·날짜, 비밀번호, 연락처·주소의 값을 적지 않는다.** 이력은 관리자가 본다.
+  남의 개인일정은 관리자에게도 404 인데 이력으로 새면 그 규칙이 무너진다.
+- 사용자 업무는 성공만 남긴다. 화면에 결과 칸이 없어 실패가 한 일처럼 보인다.
+- `WorkHistInterceptor` 도 `AdminInterceptor` 보다 먼저 등록한다. 이유는 개인정보 접속이력과 같다.
+- 활동정보구분·업무유형 코드는 `util/WorkHistCode.java` 한 곳에만 둔다.
+  엑셀 열(`WorkHistExcelColumns`)은 화면 그리드(`workHistColumns.tsx`)와 차례를 맞춘다.
 
 ### 사용자 계정·직위 규칙
 

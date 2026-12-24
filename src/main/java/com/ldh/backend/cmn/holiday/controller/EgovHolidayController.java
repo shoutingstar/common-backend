@@ -24,6 +24,8 @@ import com.ldh.backend.cmn.holiday.dto.HolidaySyncResponse;
 import com.ldh.backend.cmn.holiday.service.EgovHolidayService;
 import com.ldh.backend.cmn.holiday.util.HolidayCode;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
+import com.ldh.backend.cmn.workhist.annotation.WorkHist;
+import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
 import jakarta.validation.Valid;
 
@@ -37,6 +39,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/holidays")
 public class EgovHolidayController {
+
+    /** 공휴일관리 화면 경로 (cmn_program.program_url). 업무 이력에 메뉴 이름으로 남는다. */
+    private static final String PAGE_URL = "/system/holiday";
 
     private final EgovHolidayService holidayService;
 
@@ -75,6 +80,8 @@ public class EgovHolidayController {
     }
 
     @PostMapping
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_HOLIDAY, type = WorkHistCode.TYPE_CREATE,
+            work = "공휴일 등록")
     public ResponseEntity<HolidayResponse> create(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @Valid @RequestBody HolidayRequest request) {
@@ -83,6 +90,8 @@ public class EgovHolidayController {
     }
 
     @PutMapping("/{hldyId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_HOLIDAY, type = WorkHistCode.TYPE_UPDATE,
+            work = "공휴일 수정")
     public HolidayResponse update(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @PathVariable Long hldyId,
@@ -91,6 +100,8 @@ public class EgovHolidayController {
     }
 
     @DeleteMapping("/{hldyId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_HOLIDAY, type = WorkHistCode.TYPE_DELETE,
+            work = "공휴일 삭제")
     public ResponseEntity<Void> delete(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @PathVariable Long hldyId) {
@@ -100,6 +111,8 @@ public class EgovHolidayController {
 
     /** 공공데이터에서 그 해 법정공휴일을 받아 와 없는 것만 넣는다. */
     @PostMapping("/sync")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_HOLIDAY, type = WorkHistCode.TYPE_CREATE,
+            work = "공휴일 동기화")
     public HolidaySyncResponse sync(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @RequestParam int year) {

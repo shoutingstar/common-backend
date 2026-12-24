@@ -22,6 +22,7 @@ import com.ldh.backend.cmn.holiday.service.PublicHolidayClient;
 import com.ldh.backend.cmn.holiday.util.HolidayCode;
 import com.ldh.backend.cmn.holiday.vo.HolidayVO;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /**
  * 공휴일 관리 비즈니스 로직.
@@ -69,6 +70,7 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
     @Override
     @Transactional
     public HolidayResponse insertHoliday(Long userId, HolidayRequest request) {
+        WorkHistContext.detail(workDetail(request.hldyDe(), request.hldyNm()));
         requireAdmin(userId);
         String seCode = resolveSeCode(request.hldySeCd());
         requireNoDuplicate(request.hldyDe(), request.hldyNm(), null);
@@ -92,7 +94,10 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
     @Transactional
     public HolidayResponse updateHoliday(Long userId, Long hldyId, HolidayRequest request) {
         requireAdmin(userId);
-        getHolidayOrThrow(hldyId);
+        HolidayVO stored = getHolidayOrThrow(hldyId);
+        WorkHistContext.detail(WorkHistContext.change(
+                workDetail(stored.getHldyDe(), stored.getHldyNm()),
+                workDetail(request.hldyDe(), request.hldyNm())));
         String seCode = resolveSeCode(request.hldySeCd());
         requireNoDuplicate(request.hldyDe(), request.hldyNm(), hldyId);
 
@@ -113,7 +118,8 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
     @Transactional
     public void deleteHoliday(Long userId, Long hldyId) {
         requireAdmin(userId);
-        getHolidayOrThrow(hldyId);
+        HolidayVO stored = getHolidayOrThrow(hldyId);
+        WorkHistContext.detail(workDetail(stored.getHldyDe(), stored.getHldyNm()));
         holidayDAO.delete(hldyId);
         leaveaTrace("holiday deleted: hldyId=" + hldyId);
     }
@@ -121,6 +127,7 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
     @Override
     @Transactional
     public HolidaySyncResponse syncHolidays(Long userId, int year) {
+        WorkHistContext.detail(year + "년");
         requireAdmin(userId);
         if (year < MIN_YEAR || year > MAX_YEAR) {
             throw new BadRequestException(MIN_YEAR + "년부터 " + MAX_YEAR + "년 사이로 입력하세요.");
@@ -145,6 +152,7 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
             saved++;
         }
 
+        WorkHistContext.detail(year + "년, " + saved + "건 추가");
         leaveaTrace("holiday synced: year=" + year + ", fetched=" + fetched.size() + ", saved=" + saved);
         return new HolidaySyncResponse(year, fetched.size(), saved);
     }
@@ -188,6 +196,11 @@ public class EgovHolidayServiceImpl extends EgovAbstractServiceImpl implements E
         if (to.isBefore(from)) {
             throw new BadRequestException("조회 종료일이 시작일보다 빠릅니다.");
         }
+    }
+
+    /** 업무 이력에 적을 내용. '2026-12-25 성탄절' */
+    private String workDetail(LocalDate hldyDe, String hldyNm) {
+        return hldyDe + " " + hldyNm.trim();
     }
 
     private void requireAdmin(Long userId) {

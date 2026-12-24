@@ -14,6 +14,7 @@ import com.ldh.backend.cmn.dept.vo.DeptVO;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.DuplicateException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /** 부서관리 비즈니스 로직. */
 @Service("deptService")
@@ -39,6 +40,7 @@ public class EgovDeptServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public DeptResponse insertDept(DeptRequest request) {
+        WorkHistContext.detail(WorkHistContext.label(request.deptNm(), request.deptCd()));
         checkDeptCdNotTaken(request.deptCd(), null);
 
         DeptVO dept = new DeptVO();
@@ -56,7 +58,10 @@ public class EgovDeptServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public DeptResponse updateDept(Long deptId, DeptRequest request) {
-        getDeptOrThrow(deptId);
+        DeptVO stored = getDeptOrThrow(deptId);
+        WorkHistContext.detail(WorkHistContext.change(
+                WorkHistContext.label(stored.getDeptNm(), stored.getDeptCd()),
+                WorkHistContext.label(request.deptNm(), request.deptCd())));
         checkDeptCdNotTaken(request.deptCd(), deptId);
 
         DeptVO dept = new DeptVO();
@@ -75,7 +80,8 @@ public class EgovDeptServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public void deleteDept(Long deptId) {
-        getDeptOrThrow(deptId);
+        DeptVO stored = getDeptOrThrow(deptId);
+        WorkHistContext.detail(WorkHistContext.label(stored.getDeptNm(), stored.getDeptCd()));
 
         // 소속이 남아 있는 부서를 지우면 사용자의 부서가 말없이 사라진다.
         // 사용자를 먼저 다른 부서로 옮기게 하고, 쓰지 않는 부서는 사용여부를 N 으로 두게 한다.

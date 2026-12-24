@@ -14,6 +14,7 @@ import com.ldh.backend.cmn.jbps.vo.JbpsVO;
 import com.ldh.backend.cmn.exception.BadRequestException;
 import com.ldh.backend.cmn.exception.DuplicateException;
 import com.ldh.backend.cmn.exception.NotFoundException;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /** 직위관리 비즈니스 로직. */
 @Service("jbpsService")
@@ -39,6 +40,7 @@ public class EgovJbpsServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public JbpsResponse insertJbps(JbpsRequest request) {
+        WorkHistContext.detail(WorkHistContext.label(request.jbpsNm(), request.jbpsCd()));
         checkJbpsCdNotTaken(request.jbpsCd(), null);
 
         JbpsVO jbps = new JbpsVO();
@@ -56,7 +58,10 @@ public class EgovJbpsServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public JbpsResponse updateJbps(Long jbpsId, JbpsRequest request) {
-        getJbpsOrThrow(jbpsId);
+        JbpsVO stored = getJbpsOrThrow(jbpsId);
+        WorkHistContext.detail(WorkHistContext.change(
+                WorkHistContext.label(stored.getJbpsNm(), stored.getJbpsCd()),
+                WorkHistContext.label(request.jbpsNm(), request.jbpsCd())));
         checkJbpsCdNotTaken(request.jbpsCd(), jbpsId);
 
         JbpsVO jbps = new JbpsVO();
@@ -75,7 +80,8 @@ public class EgovJbpsServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public void deleteJbps(Long jbpsId) {
-        getJbpsOrThrow(jbpsId);
+        JbpsVO stored = getJbpsOrThrow(jbpsId);
+        WorkHistContext.detail(WorkHistContext.label(stored.getJbpsNm(), stored.getJbpsCd()));
 
         // 쓰는 사용자가 남아 있는 직위를 지우면 사용자의 직위가 말없이 사라진다.
         // 사용자를 먼저 다른 직위로 바꾸게 하고, 쓰지 않는 직위는 사용여부를 N 으로 두게 한다.

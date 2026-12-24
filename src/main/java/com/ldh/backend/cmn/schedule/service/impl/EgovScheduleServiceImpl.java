@@ -19,6 +19,7 @@ import com.ldh.backend.cmn.schedule.service.EgovScheduleService;
 import com.ldh.backend.cmn.schedule.util.ScheduleCode;
 import com.ldh.backend.cmn.schedule.vo.ScheduleVO;
 import com.ldh.backend.cmn.user.service.EgovUserService;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /**
  * 일정 관리 비즈니스 로직.
@@ -66,6 +67,7 @@ public class EgovScheduleServiceImpl extends EgovAbstractServiceImpl implements 
         schedule.setUserId(userId);
         apply(schedule, request, seCode);
         scheduleDAO.insert(schedule);
+        WorkHistContext.detail(workDetail(schedule));
 
         leaveaTrace("schedule inserted: schdlId=" + schedule.getSchdlId());
         return selectSchedule(userId, schedule.getSchdlId());
@@ -83,6 +85,7 @@ public class EgovScheduleServiceImpl extends EgovAbstractServiceImpl implements 
         schedule.setSchdlId(schdlId);
         apply(schedule, request, seCode);
         scheduleDAO.update(schedule);
+        WorkHistContext.detail(workDetail(schedule));
 
         leaveaTrace("schedule updated: schdlId=" + schdlId);
         return selectSchedule(userId, schdlId);
@@ -94,7 +97,20 @@ public class EgovScheduleServiceImpl extends EgovAbstractServiceImpl implements 
         ScheduleVO stored = getVisibleScheduleOrThrow(userId, schdlId);
         requireEditable(userId, stored);
         scheduleDAO.delete(schdlId);
+        WorkHistContext.detail(workDetail(stored));
         leaveaTrace("schedule deleted: schdlId=" + schdlId);
+    }
+
+    /** 업무 이력에 적을 내용. 개인일정은 관리자에게도 보이지 않으므로 제목과 날짜를 적지 않는다. */
+    private String workDetail(ScheduleVO schedule) {
+        String seName = ScheduleCode.seName(schedule.getSchdlSeCd());
+        if (!ScheduleCode.SE_COMPANY.equals(schedule.getSchdlSeCd())) {
+            return seName;
+        }
+        String period = schedule.getBgnDe().equals(schedule.getEndDe())
+                ? schedule.getBgnDe().toString()
+                : schedule.getBgnDe() + " ~ " + schedule.getEndDe();
+        return seName + " - " + schedule.getSchdlNm() + " (" + period + ")";
     }
 
     private void apply(ScheduleVO schedule, ScheduleRequest request, String seCode) {

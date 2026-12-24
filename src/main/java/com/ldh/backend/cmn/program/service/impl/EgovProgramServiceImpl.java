@@ -13,6 +13,7 @@ import com.ldh.backend.cmn.exception.NotFoundException;
 import com.ldh.backend.cmn.program.dao.ProgramDAO;
 import com.ldh.backend.cmn.program.service.EgovProgramService;
 import com.ldh.backend.cmn.program.vo.ProgramVO;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /** 프로그램(화면 URL) 관리 비즈니스 로직. */
 @Service("programService")
@@ -38,6 +39,7 @@ public class EgovProgramServiceImpl extends EgovAbstractServiceImpl implements E
     @Override
     @Transactional
     public ProgramResponse insertProgram(ProgramRequest request) {
+        WorkHistContext.detail(WorkHistContext.label(request.programNm(), request.programUrl()));
         if (programDAO.countByUrl(request.programUrl(), null) > 0) {
             throw new DuplicateException("이미 등록된 프로그램 URL 입니다.");
         }
@@ -51,7 +53,10 @@ public class EgovProgramServiceImpl extends EgovAbstractServiceImpl implements E
     @Override
     @Transactional
     public ProgramResponse updateProgram(Long programId, ProgramRequest request) {
-        getProgramOrThrow(programId);
+        ProgramVO stored = getProgramOrThrow(programId);
+        WorkHistContext.detail(WorkHistContext.change(
+                WorkHistContext.label(stored.getProgramNm(), stored.getProgramUrl()),
+                WorkHistContext.label(request.programNm(), request.programUrl())));
         if (programDAO.countByUrl(request.programUrl(), programId) > 0) {
             throw new DuplicateException("이미 등록된 프로그램 URL 입니다.");
         }
@@ -66,7 +71,8 @@ public class EgovProgramServiceImpl extends EgovAbstractServiceImpl implements E
     @Override
     @Transactional
     public void deleteProgram(Long programId) {
-        getProgramOrThrow(programId);
+        ProgramVO stored = getProgramOrThrow(programId);
+        WorkHistContext.detail(WorkHistContext.label(stored.getProgramNm(), stored.getProgramUrl()));
         int using = programDAO.countMenuUsing(programId);
         if (using > 0) {
             throw new DuplicateException("이 프로그램을 쓰는 메뉴가 " + using + "건 있어 삭제할 수 없습니다.");

@@ -23,6 +23,8 @@ import com.ldh.backend.cmn.schedule.dto.ScheduleRequest;
 import com.ldh.backend.cmn.schedule.dto.ScheduleResponse;
 import com.ldh.backend.cmn.schedule.service.EgovScheduleService;
 import com.ldh.backend.cmn.schedule.util.ScheduleCode;
+import com.ldh.backend.cmn.workhist.annotation.WorkHist;
+import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
 import jakarta.validation.Valid;
 
@@ -33,6 +35,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/schedules")
 public class EgovScheduleController {
+
+    /** 일정관리 화면 경로 (cmn_program.program_url). 업무 이력에 메뉴 이름으로 남는다. */
+    private static final String PAGE_URL = "/schedule";
 
     private final EgovScheduleService scheduleService;
 
@@ -63,6 +68,8 @@ public class EgovScheduleController {
     }
 
     @PostMapping
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_SCHEDULE, type = WorkHistCode.TYPE_CREATE,
+            work = "일정 등록")
     public ResponseEntity<ScheduleResponse> create(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @Valid @RequestBody ScheduleRequest request) {
@@ -71,6 +78,8 @@ public class EgovScheduleController {
     }
 
     @PutMapping("/{schdlId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_SCHEDULE, type = WorkHistCode.TYPE_UPDATE,
+            work = "일정 수정")
     public ScheduleResponse update(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @PathVariable Long schdlId,
@@ -79,6 +88,8 @@ public class EgovScheduleController {
     }
 
     @DeleteMapping("/{schdlId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_SCHEDULE, type = WorkHistCode.TYPE_DELETE,
+            work = "일정 삭제")
     public ResponseEntity<Void> delete(
             @RequestAttribute(AuthInterceptor.USER_ID_ATTRIBUTE) Long userId,
             @PathVariable Long schdlId) {

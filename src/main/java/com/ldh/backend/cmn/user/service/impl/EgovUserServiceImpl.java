@@ -1,6 +1,8 @@
 package com.ldh.backend.cmn.user.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import org.egovframe.rte.fdl.cmmn.EgovAbstractServiceImpl;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -8,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.ldh.backend.cmn.accesshist.util.PrvcSubject;
 import com.ldh.backend.cmn.authority.dao.AuthorityDAO;
 import com.ldh.backend.cmn.authority.service.EgovAuthorityService;
 import com.ldh.backend.cmn.dept.dao.DeptDAO;
@@ -30,6 +33,7 @@ import com.ldh.backend.cmn.user.util.AccountStatusCode;
 import com.ldh.backend.cmn.user.util.ProfileImageStore;
 import com.ldh.backend.cmn.user.util.ProfileImageStore.StoredImage;
 import com.ldh.backend.cmn.user.vo.UserVO;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /** 사용자 관리 비즈니스 로직. */
 @Service("userService")
@@ -70,13 +74,16 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public UserResponse updateUserAuthority(Long userId, String authCd) {
-        getUserOrThrow(userId);
+        UserVO stored = getUserOrThrow(userId);
+        recordTarget(stored);
         if (authorityDAO.countByCd(authCd) == 0) {
             throw new NotFoundException("권한을 찾을 수 없습니다. (authCd=" + authCd + ")");
         }
         userDAO.updateAuthority(userId, authCd);
         leaveaTrace("user authority granted: userId=" + userId + ", authCd=" + authCd);
-        return UserResponse.from(getUserOrThrow(userId));
+        UserVO updated = getUserOrThrow(userId);
+        recordAccountChanges(stored, updated);
+        return UserResponse.from(updated);
     }
 
     @Override
@@ -88,6 +95,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Transactional
     public MyProfileResponse updateMyProfile(Long userId, ProfileUpdateRequest request) {
         UserVO user = getUserOrThrow(userId);
+        WorkHistContext.detail(changedProfileItems(user, request));
 
         user.setUserNm(request.userNm().trim());
         user.setMobileNo(request.mobileNo().trim());
@@ -181,6 +189,7 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Transactional
     public UserAccountResponse updateAccount(Long adminUserId, Long userId, UserAccountRequest request) {
         UserVO user = getUserOrThrow(userId);
+        recordTarget(user);
 
         if (!AccountStatusCode.isValid(request.acntSttsCd())) {
             throw new BadRequestException("계정상태가 올바르지 않습니다.");
@@ -209,20 +218,70 @@ public class EgovUserServiceImpl extends EgovAbstractServiceImpl implements Egov
         }
         leaveaTrace("user account updated: userId=" + userId + ", authCd=" + request.authCd()
                 + ", acntSttsCd=" + request.acntSttsCd() + ", by=" + adminUserId);
-        return UserAccountResponse.from(getUserOrThrow(userId));
+        UserVO updated = getUserOrThrow(userId);
+        recordAccountChanges(user, updated);
+        return UserAccountResponse.from(updated);
     }
 
     @Override
     @Transactional
     public UserResponse updateUserDept(Long userId, Long deptId) {
-        getUserOrThrow(userId);
+        UserVO stored = getUserOrThrow(userId);
+        recordTarget(stored);
         // 부서를 비우는 것(미지정)은 허용한다. 값을 줬다면 있는 부서여야 한다.
         if (deptId != null && deptDAO.selectById(deptId).isEmpty()) {
             throw new NotFoundException("부서를 찾을 수 없습니다. (deptId=" + deptId + ")");
         }
         userDAO.updateDept(userId, deptId);
         leaveaTrace("user dept set: userId=" + userId + ", deptId=" + deptId);
-        return UserResponse.from(getUserOrThrow(userId));
+        UserVO updated = getUserOrThrow(userId);
+        recordAccountChanges(stored, updated);
+        return UserResponse.from(updated);
+    }
+
+    /** 누구를 다루는지 업무 이력에 알려 둔다. 뒤에서 거절되어도 대상은 남는다. */
+    private void recordTarget(UserVO user) {
+        String label = PrvcSubject.label(user.getUserNm(), user.getLoginId());
+        WorkHistContext.target(label);
+        WorkHistContext.detail(label);
+    }
+
+    /** '홍길동(hong) - 계정권한: 일반사용자 → 관리자'. 바뀐 것만 업무 이력에 적는다. */
+    private void recordAccountChanges(UserVO before, UserVO after) {
+        List<String> changes = new ArrayList<>();
+        addChange(changes, "계정권한", before.getAuthNm(), after.getAuthNm());
+        addChange(changes, "직위", before.getJbpsNm(), after.getJbpsNm());
+        addChange(changes, "부서", before.getDeptNm(), after.getDeptNm());
+        addChange(changes, "계정상태", AccountStatusCode.name(before.getAcntSttsCd()),
+                AccountStatusCode.name(after.getAcntSttsCd()));
+        WorkHistContext.detail(PrvcSubject.label(before.getUserNm(), before.getLoginId()) + " - "
+                + (changes.isEmpty() ? "바뀐 내용 없음" : String.join(", ", changes)));
+    }
+
+    private static void addChange(List<String> changes, String item, String before, String after) {
+        if (!Objects.equals(before, after)) {
+            changes.add(item + ": " + WorkHistContext.change(before, after));
+        }
+    }
+
+    /** 바뀐 항목의 이름만 준다. 연락처와 주소의 값은 업무 이력에 적지 않는다. */
+    private String changedProfileItems(UserVO before, ProfileUpdateRequest request) {
+        List<String> items = new ArrayList<>();
+        if (!request.userNm().trim().equals(before.getUserNm())) {
+            items.add("이름");
+        }
+        if (!request.mobileNo().trim().equals(before.getMobileNo())) {
+            items.add("휴대전화번호");
+        }
+        if (!Objects.equals(blankToNull(request.telNo()), before.getTelNo())) {
+            items.add("집전화번호");
+        }
+        if (!request.zipCd().trim().equals(before.getZipCd())
+                || !request.addr().trim().equals(before.getAddr())
+                || !request.addrDetail().trim().equals(before.getAddrDetail())) {
+            items.add("주소");
+        }
+        return items.isEmpty() ? "바뀐 내용 없음" : String.join(", ", items);
     }
 
     private UserVO getUserOrThrow(Long userId) {

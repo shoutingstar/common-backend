@@ -20,6 +20,7 @@ import com.ldh.backend.cmn.user.dao.UserDAO;
 import com.ldh.backend.cmn.menu.service.EgovMenuService;
 import com.ldh.backend.cmn.menu.vo.MenuVO;
 import com.ldh.backend.cmn.user.vo.UserVO;
+import com.ldh.backend.cmn.workhist.util.WorkHistContext;
 
 /**
  * 메뉴 관리 비즈니스 로직.
@@ -65,6 +66,7 @@ public class EgovMenuServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public MenuResponse insertMenu(MenuRequest request) {
+        WorkHistContext.detail(request.menuNm());
         validate(null, request);
 
         MenuVO menu = new MenuVO();
@@ -77,7 +79,8 @@ public class EgovMenuServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public MenuResponse updateMenu(Long menuId, MenuRequest request) {
-        getMenuOrThrow(menuId);
+        MenuVO stored = getMenuOrThrow(menuId);
+        WorkHistContext.detail(WorkHistContext.change(stored.getMenuNm(), request.menuNm()));
         validate(menuId, request);
 
         MenuVO menu = new MenuVO();
@@ -91,7 +94,7 @@ public class EgovMenuServiceImpl extends EgovAbstractServiceImpl implements Egov
     @Override
     @Transactional
     public void deleteMenu(Long menuId) {
-        getMenuOrThrow(menuId);
+        WorkHistContext.detail(getMenuOrThrow(menuId).getMenuNm());
         if (menuDAO.countChildren(menuId) > 0) {
             throw new DuplicateException("하위 메뉴가 있어 삭제할 수 없습니다. 하위 메뉴를 먼저 정리하세요.");
         }

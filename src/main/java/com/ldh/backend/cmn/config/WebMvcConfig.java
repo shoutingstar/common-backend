@@ -7,6 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import com.ldh.backend.cmn.interceptor.AdminInterceptor;
 import com.ldh.backend.cmn.interceptor.AuthInterceptor;
 import com.ldh.backend.cmn.interceptor.PrvcAccessInterceptor;
+import com.ldh.backend.cmn.interceptor.WorkHistInterceptor;
 
 /**
  * 인터셉터 등록.
@@ -18,12 +19,15 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final PrvcAccessInterceptor prvcAccessInterceptor;
+    private final WorkHistInterceptor workHistInterceptor;
     private final AdminInterceptor adminInterceptor;
 
     public WebMvcConfig(AuthInterceptor authInterceptor,
-            PrvcAccessInterceptor prvcAccessInterceptor, AdminInterceptor adminInterceptor) {
+            PrvcAccessInterceptor prvcAccessInterceptor, WorkHistInterceptor workHistInterceptor,
+            AdminInterceptor adminInterceptor) {
         this.authInterceptor = authInterceptor;
         this.prvcAccessInterceptor = prvcAccessInterceptor;
+        this.workHistInterceptor = workHistInterceptor;
         this.adminInterceptor = adminInterceptor;
     }
 
@@ -44,13 +48,17 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/refresh",
                         "/api/auth/logout");
 
-        // 관리자 확인보다 앞에 둔다. 권한이 없어 막힌 시도도 개인정보 접속이력에 남겨야 한다.
+        // 관리자 확인보다 앞에 둔다. 권한이 없어 막힌 시도도 이력에 남겨야 한다.
         registry.addInterceptor(prvcAccessInterceptor)
                 .order(2)
                 .addPathPatterns("/api/**");
 
-        registry.addInterceptor(adminInterceptor)
+        registry.addInterceptor(workHistInterceptor)
                 .order(3)
+                .addPathPatterns("/api/**");
+
+        registry.addInterceptor(adminInterceptor)
+                .order(4)
                 .addPathPatterns(
                         "/api/menus/**",
                         "/api/programs/**",
@@ -58,7 +66,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/users/**",
                         "/api/depts/**",
                         "/api/jbps/**",
-                        "/api/access-hist/**")
+                        "/api/access-hist/**",
+                        "/api/work-hist/**")
                 .excludePathPatterns(
                         // 사이드바에 쓰는 내 메뉴 조회는 모든 로그인 사용자에게 열어 둔다.
                         "/api/menus/my",

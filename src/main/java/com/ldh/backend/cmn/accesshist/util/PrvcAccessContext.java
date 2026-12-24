@@ -5,6 +5,9 @@ import java.util.Collection;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import com.ldh.backend.cmn.accesshist.dto.AccessHistPageResponse;
+import com.ldh.backend.cmn.accesshist.dto.PrvcSubjectRow;
+
 /** 컨트롤러가 이번 요청에서 다룬 개인정보를 PrvcAccessInterceptor 에 알려 주는 자리. */
 public final class PrvcAccessContext {
 
@@ -12,6 +15,13 @@ public final class PrvcAccessContext {
     public static final String SUBJECTS_ATTRIBUTE = PrvcAccessContext.class.getName() + ".SUBJECTS";
 
     private PrvcAccessContext() {
+    }
+
+    /** 이력 목록 한 쪽을 그대로 돌려주면서, 화면에 실제로 내려간 줄만 알려 준다. 조건에 맞는 전체가 아니다. */
+    public static <T extends PrvcSubjectRow> AccessHistPageResponse<T> counted(AccessHistPageResponse<T> response) {
+        record(response.content().size(),
+                response.content().stream().flatMap(row -> row.prvcSubjects().stream()).toList());
+        return response;
     }
 
     /**

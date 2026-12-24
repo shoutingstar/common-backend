@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ldh.backend.cmn.dept.dto.DeptRequest;
 import com.ldh.backend.cmn.dept.dto.DeptResponse;
 import com.ldh.backend.cmn.dept.service.EgovDeptService;
+import com.ldh.backend.cmn.workhist.annotation.WorkHist;
+import com.ldh.backend.cmn.workhist.util.WorkHistCode;
 
 import jakarta.validation.Valid;
 
@@ -26,6 +28,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/depts")
 public class EgovDeptController {
+
+    /** 부서관리 화면 경로 (cmn_program.program_url). 업무 이력에 메뉴 이름으로 남는다. */
+    private static final String PAGE_URL = "/system/dept";
 
     private final EgovDeptService deptService;
 
@@ -44,17 +49,23 @@ public class EgovDeptController {
     }
 
     @PostMapping
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_DEPT, type = WorkHistCode.TYPE_CREATE,
+            work = "부서 등록")
     @ResponseStatus(HttpStatus.CREATED)
     public DeptResponse create(@Valid @RequestBody DeptRequest request) {
         return deptService.insertDept(request);
     }
 
     @PutMapping("/{deptId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_DEPT, type = WorkHistCode.TYPE_UPDATE,
+            work = "부서 수정")
     public DeptResponse update(@PathVariable Long deptId, @Valid @RequestBody DeptRequest request) {
         return deptService.updateDept(deptId, request);
     }
 
     @DeleteMapping("/{deptId}")
+    @WorkHist(pageUrl = PAGE_URL, info = WorkHistCode.INFO_DEPT, type = WorkHistCode.TYPE_DELETE,
+            work = "부서 삭제")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long deptId) {
         deptService.deleteDept(deptId);
