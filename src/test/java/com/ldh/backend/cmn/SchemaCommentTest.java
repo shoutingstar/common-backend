@@ -31,7 +31,8 @@ class SchemaCommentTest {
             "CMN_PROGRAM", "CMN_MENU", "CMN_MENU_AUTHORITY", "CMN_HOLIDAY", "CMN_SCHEDULE",
             "CMN_DEPT", "CMN_JBPS", "CMN_ACCESS_HIST", "CMN_PAGE_ACCESS_HIST",
             "CMN_PRVC_ACCESS_HIST", "CMN_USER_WORK_HIST", "CMN_ADMIN_WORK_HIST",
-            "CMN_WORK_AUTHORITY", "CMN_USE_APLY_HIST", "CMN_AUTH_CHG_HIST" })
+            "CMN_WORK_AUTHORITY", "CMN_USE_APLY_HIST", "CMN_AUTH_CHG_HIST",
+            "CMN_ADMINIST_CODE" })
     void everyColumnHasKoreanComment(String tableName) {
         List<Map<String, Object>> columns = jdbcTemplate.queryForList(
                 "SELECT column_name, remarks FROM information_schema.columns "

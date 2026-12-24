@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ldh.backend.cmn.administcode.dao.AdministCodeDAO">
+
+    <resultMap id="administCodeResultMap" type="AdministCodeVO">
+        <id     property="administCodeId" column="administ_code_id"/>
+        <result property="zoneSeCd"       column="zone_se_cd"/>
+        <result property="zoneCd"         column="zone_cd"/>
+        <result property="zoneNm"         column="zone_nm"/>
+        <result property="upperZoneCd"    column="upper_zone_cd"/>
+        <result property="creatDe"        column="creat_de"/>
+        <result property="ablDe"          column="abl_de"/>
+        <result property="srcSeCd"        column="src_se_cd"/>
+        <result property="useYn"          column="use_yn"/>
+        <result property="regDt"          column="reg_dt"/>
+        <result property="updDt"          column="upd_dt"/>
+    </resultMap>
+
+    <sql id="administCodeColumns">
+        administ_code_id, zone_se_cd, zone_cd, zone_nm, upper_zone_cd,
+        creat_de, abl_de, src_se_cd, use_yn, reg_dt, upd_dt
+    </sql>
+
+    <sql id="searchWhere">
+        <where>
+            <if test="zoneSeCd != null">AND zone_se_cd = #{zoneSeCd}</if>
+            <if test="useYn != null">AND use_yn = #{useYn}</if>
+            <if test="namePattern != null">
+                AND (zone_nm LIKE #{namePattern} ESCAPE '!' OR zone_cd LIKE #{codePattern} ESCAPE '!')
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectList" resultMap="administCodeResultMap">
+        SELECT <include refid="administCodeColumns"/>
+          FROM cmn_administ_code
+        <include refid="searchWhere"/>
+         ORDER BY zone_se_cd, zone_cd
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+          FROM cmn_administ_code
+        <include refid="searchWhere"/>
+    </select>
+
+    <select id="selectById" resultMap="administCodeResultMap">
+        SELECT <include refid="administCodeColumns"/>
+          FROM cmn_administ_code
+         WHERE administ_code_id = #{administCodeId}
+    </select>
+
+    <select id="selectAllBySe" resultMap="administCodeResultMap">
+        SELECT <include refid="administCodeColumns"/>
+          FROM cmn_administ_code
+         WHERE zone_se_cd = #{zoneSeCd}
+    </select>
+
+    <select id="countByZoneCd" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_administ_code
+         WHERE zone_se_cd = #{zoneSeCd}
+           AND zone_cd = #{zoneCd}
+    </select>
+
+    <!-- 법정동(01)은 행정동의 상위가 될 수 있으므로 구분을 가리지 않고 센다. -->
+    <select id="countChildren" resultType="int">
+        SELECT COUNT(*)
+          FROM cmn_administ_code
+         WHERE upper_zone_cd = #{zoneCd}
+        <if test="zoneSeCd != '01'.toString()">
+           AND zone_se_cd = #{zoneSeCd}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="AdministCodeVO"
+            useGeneratedKeys="true" keyProperty="administCodeId" keyColumn="administ_code_id">
+        INSERT INTO cmn_administ_code (zone_se_cd, zone_cd, zone_nm, upper_zone_cd,
+                                       creat_de, abl_de, src_se_cd, use_yn)
+        VALUES (#{zoneSeCd}, #{zoneCd}, #{zoneNm}, #{upperZoneCd},
+                #{creatDe}, #{ablDe}, #{srcSeCd}, #{useYn})
+    </insert>
+
+    <insert id="insertAll">
+        INSERT INTO cmn_administ_code (zone_se_cd, zone_cd, zone_nm, upper_zone_cd,
+                                       creat_de, abl_de, src_se_cd, use_yn)
+        VALUES
+        <foreach collection="list" item="code" separator=",">
+            (#{code.zoneSeCd}, #{code.zoneCd}, #{code.zoneNm}, #{code.upperZoneCd},
+             #{code.creatDe}, #{code.ablDe}, #{code.srcSeCd}, #{code.useYn})
+        </foreach>
+    </insert>
+
+    <update id="update" parameterType="AdministCodeVO">
+        UPDATE cmn_administ_code
+           SET zone_nm       = #{zoneNm},
+               upper_zone_cd = #{upperZoneCd},
+               creat_de      = #{creatDe},
+               abl_de        = #{ablDe},
+               src_se_cd     = #{srcSeCd},
+               use_yn        = #{useYn},
+               upd_dt        = CURRENT_TIMESTAMP
+         WHERE administ_code_id = #{administCodeId}
+    </update>
+
+    <update id="updateAbolished">
+        UPDATE cmn_administ_code
+           SET abl_de = #{ablDe},
+               use_yn = 'N',
+               upd_dt = CURRENT_TIMESTAMP
+         WHERE administ_code_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <delete id="delete">
+        DELETE FROM cmn_administ_code
+         WHERE administ_code_id = #{administCodeId}
+    </delete>
+
+</mapper>

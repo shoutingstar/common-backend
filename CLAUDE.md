@@ -16,7 +16,7 @@
 | 로깅 | Log4j2 (eGovFrame 표준, Logback 제외됨) |
 | 기본 패키지 | `com.ldh.backend` (공통 기능은 `cmn.<기능명>` 아래 기능별 폴더) |
 | 인증 | JWT (jjwt) + BCrypt, httpOnly 쿠키. Spring Security 본체는 쓰지 않는다 |
-| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist` |
+| 주요 테이블 | `cmn_user`, `cmn_auth_token`, `cmn_email_auth`, `cmn_authority`, `cmn_program`, `cmn_menu`, `cmn_menu_authority`, `cmn_schedule`, `cmn_holiday`, `cmn_dept`, `cmn_jbps`, `cmn_work_authority`, `cmn_access_hist`, `cmn_page_access_hist`, `cmn_prvc_access_hist`, `cmn_user_work_hist`, `cmn_admin_work_hist`, `cmn_use_aply_hist`, `cmn_auth_chg_hist`, `cmn_administ_code` |
 
 ## 1. 기본 개발 원칙
 
@@ -71,6 +71,7 @@ backend/
 | `cmn/jbps/` | 직위관리 (등록·수정·삭제) | `/api/jbps/**` |
 | `cmn/workauth/` | 업무권한관리 (등록·수정·삭제) | `/api/work-auths/**` |
 | `cmn/authhist/` | 이용 신청 접수·승인·반려, 이용신청·권한변경 이력 조회, 엑셀 다운로드 | `/api/auth-hist/**` |
+| `cmn/administcode/` | 행정코드관리 (법정동·행정동), 법정동 공공데이터 동기화 | `/api/administ-codes/**` |
 | `cmn/accesshist/` | 로그인·페이지·개인정보 접속이력 적재·조회, 엑셀 다운로드 | `/api/access-hist/**`, `/api/page-access` |
 | `cmn/workhist/` | 사용자·관리자 업무 이력 적재·조회, 엑셀 다운로드 | `/api/work-hist/**` |
 
@@ -94,6 +95,7 @@ backend/
 | `cmn/workauth/dao/WorkAuthDAO.java` | `cmn_work_authority` | `resources/mapper/WorkAuthDAO.xml` |
 | `cmn/authhist/dao/UseAplyHistDAO.java` | `cmn_use_aply_hist` | `resources/mapper/UseAplyHistDAO.xml` |
 | `cmn/authhist/dao/AuthChgHistDAO.java` | `cmn_auth_chg_hist` | `resources/mapper/AuthChgHistDAO.xml` |
+| `cmn/administcode/dao/AdministCodeDAO.java` | `cmn_administ_code` | `resources/mapper/AdministCodeDAO.xml` |
 | `cmn/accesshist/dao/AccessHistDAO.java` | `cmn_access_hist` | `resources/mapper/AccessHistDAO.xml` |
 | `cmn/accesshist/dao/PageAccessHistDAO.java` | `cmn_page_access_hist` | `resources/mapper/PageAccessHistDAO.xml` |
 | `cmn/accesshist/dao/PrvcAccessHistDAO.java` | `cmn_prvc_access_hist` | `resources/mapper/PrvcAccessHistDAO.xml` |
@@ -119,6 +121,7 @@ XML 의 `namespace` 는 DAO 인터페이스의 전체 경로와 똑같이 맞춘
 | `cmn/util/JwtProvider.java` | JWT 발급·검증 |
 | `cmn/util/CookieUtil.java` | httpOnly 토큰 쿠키 생성 |
 | `cmn/util/ClientIpUtil.java` | 접속지 IP 추출 (프록시 헤더를 먼저 본다) |
+| `cmn/util/DataGoKrApi.java` | 공공데이터포털 호출 공통 (서비스키 인코딩, 시간 제한, 거절 사유) |
 
 ### 기능 사이의 참조
 
@@ -284,6 +287,18 @@ API 키·비밀번호·접속정보는 소스에 두지 않는다. 둘 자리는
 - `WorkHistInterceptor` 도 `AdminInterceptor` 보다 먼저 등록한다. 이유는 개인정보 접속이력과 같다.
 - 활동정보구분·업무유형 코드는 `util/WorkHistCode.java` 한 곳에만 둔다.
   엑셀 열(`WorkHistExcelColumns`)은 화면 그리드(`workHistColumns.tsx`)와 차례를 맞춘다.
+
+### 행정코드 규칙
+
+- 공공데이터포털을 부르는 클라이언트는 `cmn/util/DataGoKrApi` 를 쓴다. 서비스키 인코딩과 거절 처리를 다시 만들지 않는다.
+  예외 메시지에는 주소(서비스키 포함)가 들어 있을 수 있어 로그에 예외를 통째로 남기지 않는다.
+- **법정동은 공공데이터가 원본이다.** 받은 줄(`src_se_cd = '01'`)은 사용여부만 고치게 하고 지우지 못하게 한다.
+- **`LegalDongClient.fetchAll` 은 빠짐없이 받았을 때만 돌려준다.** 덜 받은 목록을 넘기면
+  받지 못한 코드가 모두 폐지로 바뀐다. 읽지 못하는 줄도 건너뛰지 않고 통째로 멈춘다.
+- 폐지는 지우지 않고 `abl_de` 와 `use_yn = 'N'` 으로 둔다. 폐지일이 있으면 동기화가 끈 것이고,
+  폐지일 없이 `N` 이면 관리자가 끈 것이다. 동기화는 앞의 것만 되살린다.
+- 받아 오는 동안에는 트랜잭션을 열지 않는다. 다 받은 뒤 `TransactionTemplate` 으로 한 번에 반영한다.
+- 구분·출처 코드는 `util/AdministCodeType.java` 한 곳에만 둔다.
 
 ### 이용 신청·권한 변경 규칙
 

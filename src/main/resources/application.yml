@@ -85,6 +85,11 @@ app:
     base-url: ${HOLIDAY_BASE_URL:https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo}
     # 서비스키는 소스에 두지 않는다. 비워 두면 동기화 버튼이 닫히고 수기 등록만 된다.
     service-key: ${HOLIDAY_SERVICE_KEY:}
+  administ-code:
+    # 공공데이터포털 "행정안전부_행정표준코드_법정동코드". 행정코드관리의 동기화 버튼이 쓴다.
+    base-url: ${ADMINIST_CODE_BASE_URL:https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList}
+    # 포털의 서비스키는 계정마다 하나라 공휴일과 같은 값을 쓴다. 활용신청은 API 마다 따로 해야 한다.
+    service-key: ${app.holiday.service-key:}
   auth:
     # https 로 서비스할 때 true 로 바꾼다.
     cookie-secure: ${AUTH_COOKIE_SECURE:false}

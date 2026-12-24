@@ -70,7 +70,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/access-hist/**",
                         "/api/work-hist/**",
                         "/api/work-auths/**",
-                        "/api/auth-hist/**")
+                        "/api/auth-hist/**",
+                        "/api/administ-codes/**")
                 .excludePathPatterns(
                         // 사이드바에 쓰는 내 메뉴 조회는 모든 로그인 사용자에게 열어 둔다.
                         "/api/menus/my",
