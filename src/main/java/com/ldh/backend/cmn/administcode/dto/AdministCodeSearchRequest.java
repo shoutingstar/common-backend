@@ -11,7 +11,7 @@ public record AdministCodeSearchRequest(
         Integer size) {
 
     /** 한 쪽에 보여 줄 기본 건수. */
-    public static final int DEFAULT_SIZE = 50;
+    public static final int DEFAULT_SIZE = 10;
     /** 한 번에 가져올 수 있는 최대 건수. 더 달라고 해도 이만큼만 준다. */
     public static final int MAX_SIZE = 200;
 

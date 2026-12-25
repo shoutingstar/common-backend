@@ -57,7 +57,7 @@ public class EgovBoardController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return bbsService.selectBbsList(BbsCode.SE_FREE, new BbsSearchRequest(keyword, page, size));
+        return bbsService.selectBbsList(BbsCode.SE_FREE, new BbsSearchRequest(keyword, null, page, size));
     }
 
     /** 글을 열어 본다. 조회수가 하나 오른다. */

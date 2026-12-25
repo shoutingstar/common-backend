@@ -24,6 +24,7 @@ import com.ldh.backend.cmn.bbs.dto.BbsListResponse;
 import com.ldh.backend.cmn.bbs.dto.BbsRequest;
 import com.ldh.backend.cmn.bbs.dto.BbsResponse;
 import com.ldh.backend.cmn.bbs.dto.BbsSearchRequest;
+import com.ldh.backend.cmn.bbs.dto.NoticePopupResponse;
 import com.ldh.backend.cmn.bbs.service.EgovBbsService;
 import com.ldh.backend.cmn.bbs.util.BbsCode;
 import com.ldh.backend.cmn.bbs.util.BbsFileResponse;
@@ -51,13 +52,20 @@ public class EgovNoticeController {
         this.bbsService = bbsService;
     }
 
-    /** 글 목록 (한 쪽씩). keyword 는 제목·내용·작성자 이름의 일부. */
+    /** 글 목록 (한 쪽씩). keyword 는 제목·내용·작성자 이름의 일부, ntcTyCd 는 공지유형. */
     @GetMapping
     public AccessHistPageResponse<BbsListResponse> list(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String ntcTyCd,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return bbsService.selectBbsList(BbsCode.SE_NOTICE, new BbsSearchRequest(keyword, page, size));
+        return bbsService.selectBbsList(BbsCode.SE_NOTICE, new BbsSearchRequest(keyword, ntcTyCd, page, size));
+    }
+
+    /** 오늘 메인화면에 팝업으로 띄울 공지. 조회수는 오르지 않는다. */
+    @GetMapping("/popups")
+    public List<NoticePopupResponse> popups() {
+        return bbsService.selectNoticePopupList();
     }
 
     /** 글을 열어 본다. 조회수가 하나 오른다. */

@@ -12,6 +12,10 @@
         <result property="bbsSj"    column="bbs_sj"/>
         <result property="bbsCn"    column="bbs_cn"/>
         <result property="topFixYn" column="top_fix_yn"/>
+        <result property="ntcTyCd"  column="ntc_ty_cd"/>
+        <result property="popupYn"  column="popup_yn"/>
+        <result property="popupBgngDe" column="popup_bgng_de"/>
+        <result property="popupEndDe"  column="popup_end_de"/>
         <result property="inqireCo" column="inqire_co"/>
         <result property="fileCnt"  column="file_cnt"/>
         <result property="regDt"    column="reg_dt"/>
@@ -29,6 +33,9 @@
 
     <sql id="searchWhere">
          WHERE b.bbs_se_cd = #{bbsSeCd}
+        <if test="ntcTyCd != null">
+           AND b.ntc_ty_cd = #{ntcTyCd}
+        </if>
         <if test="pattern != null">
            AND (b.bbs_sj LIKE #{pattern} ESCAPE '!'
                 OR b.bbs_cn LIKE #{pattern} ESCAPE '!'
@@ -37,7 +44,7 @@
     </sql>
 
     <select id="selectList" resultMap="bbsResultMap">
-        SELECT b.bbs_id, b.bbs_sj, b.top_fix_yn, b.inqire_co, b.reg_dt, u.user_nm,
+        SELECT b.bbs_id, b.bbs_sj, b.top_fix_yn, b.ntc_ty_cd, b.inqire_co, b.reg_dt, u.user_nm,
                (SELECT COUNT(*) FROM cmn_bbs_file f WHERE f.bbs_id = b.bbs_id) AS file_cnt
           FROM cmn_bbs b
           JOIN cmn_user u ON u.user_id = b.user_id
@@ -53,9 +60,20 @@
         <include refid="searchWhere"/>
     </select>
 
+    <select id="selectPopups" resultMap="bbsResultMap">
+        SELECT b.bbs_id, b.bbs_sj, b.bbs_cn, b.ntc_ty_cd, b.reg_dt,
+               (SELECT COUNT(*) FROM cmn_bbs_file f WHERE f.bbs_id = b.bbs_id) AS file_cnt
+          FROM cmn_bbs b
+         WHERE b.bbs_se_cd = #{bbsSeCd}
+           AND b.popup_yn = 'Y'
+           AND #{today} BETWEEN b.popup_bgng_de AND b.popup_end_de
+         ORDER BY b.ntc_ty_cd DESC, b.bbs_id DESC
+    </select>
+
     <select id="selectById" resultMap="bbsResultMap">
         SELECT b.bbs_id, b.bbs_se_cd, b.user_id, u.login_id, u.user_nm,
-               b.bbs_sj, b.bbs_cn, b.top_fix_yn, b.inqire_co, b.reg_dt, b.upd_dt
+               b.bbs_sj, b.bbs_cn, b.top_fix_yn, b.ntc_ty_cd,
+               b.popup_yn, b.popup_bgng_de, b.popup_end_de, b.inqire_co, b.reg_dt, b.upd_dt
           FROM cmn_bbs b
           JOIN cmn_user u ON u.user_id = b.user_id
          WHERE b.bbs_se_cd = #{bbsSeCd}
@@ -71,16 +89,22 @@
 
     <insert id="insert" parameterType="BbsVO"
             useGeneratedKeys="true" keyProperty="bbsId" keyColumn="bbs_id">
-        INSERT INTO cmn_bbs (bbs_se_cd, user_id, bbs_sj, bbs_cn, top_fix_yn)
-        VALUES (#{bbsSeCd}, #{userId}, #{bbsSj}, #{bbsCn}, #{topFixYn})
+        INSERT INTO cmn_bbs (bbs_se_cd, user_id, bbs_sj, bbs_cn, top_fix_yn, ntc_ty_cd,
+                             popup_yn, popup_bgng_de, popup_end_de)
+        VALUES (#{bbsSeCd}, #{userId}, #{bbsSj}, #{bbsCn}, #{topFixYn}, #{ntcTyCd},
+                #{popupYn}, #{popupBgngDe}, #{popupEndDe})
     </insert>
 
     <update id="update" parameterType="BbsVO">
         UPDATE cmn_bbs
-           SET bbs_sj     = #{bbsSj},
-               bbs_cn     = #{bbsCn},
-               top_fix_yn = #{topFixYn},
-               upd_dt     = CURRENT_TIMESTAMP
+           SET bbs_sj        = #{bbsSj},
+               bbs_cn        = #{bbsCn},
+               top_fix_yn    = #{topFixYn},
+               ntc_ty_cd     = #{ntcTyCd},
+               popup_yn      = #{popupYn},
+               popup_bgng_de = #{popupBgngDe},
+               popup_end_de  = #{popupEndDe},
+               upd_dt        = CURRENT_TIMESTAMP
          WHERE bbs_id = #{bbsId}
     </update>
 

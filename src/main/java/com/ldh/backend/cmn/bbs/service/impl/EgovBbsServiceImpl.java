@@ -1,6 +1,7 @@
 package com.ldh.backend.cmn.bbs.service.impl;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -17,6 +18,7 @@ import com.ldh.backend.cmn.bbs.dto.BbsListResponse;
 import com.ldh.backend.cmn.bbs.dto.BbsRequest;
 import com.ldh.backend.cmn.bbs.dto.BbsResponse;
 import com.ldh.backend.cmn.bbs.dto.BbsSearchRequest;
+import com.ldh.backend.cmn.bbs.dto.NoticePopupResponse;
 import com.ldh.backend.cmn.bbs.service.EgovBbsService;
 import com.ldh.backend.cmn.bbs.util.BbsCode;
 import com.ldh.backend.cmn.bbs.vo.BbsFileVO;
@@ -51,11 +53,18 @@ public class EgovBbsServiceImpl extends EgovAbstractServiceImpl implements EgovB
 
     @Override
     public AccessHistPageResponse<BbsListResponse> selectBbsList(String bbsSeCd, BbsSearchRequest request) {
+        String ntcTyCd = request.ntcTyCdOrNull();
         String pattern = request.patternOrNull();
         return AccessHistPageResponse.of(
-                bbsDAO.selectList(bbsSeCd, pattern, request.offset(), request.sizeOrDefault()).stream()
+                bbsDAO.selectList(bbsSeCd, ntcTyCd, pattern, request.offset(), request.sizeOrDefault()).stream()
                         .map(BbsListResponse::from).toList(),
-                request.pageOrFirst(), request.sizeOrDefault(), bbsDAO.countList(bbsSeCd, pattern));
+                request.pageOrFirst(), request.sizeOrDefault(), bbsDAO.countList(bbsSeCd, ntcTyCd, pattern));
+    }
+
+    @Override
+    public List<NoticePopupResponse> selectNoticePopupList() {
+        return bbsDAO.selectPopups(BbsCode.SE_NOTICE, LocalDate.now()).stream()
+                .map(NoticePopupResponse::from).toList();
     }
 
     @Override
@@ -139,11 +148,30 @@ public class EgovBbsServiceImpl extends EgovAbstractServiceImpl implements EgovB
         leaveaTrace("bbs deleted: " + bbsId + ", by=" + userId);
     }
 
-    /** 고정은 공지사항에만 있다. 자유게시판으로 보내온 값은 버린다. */
+    /** 고정·유형·팝업은 공지사항에만 있다. 자유게시판으로 보내온 값은 버린다. */
     private static void fill(BbsVO bbs, BbsRequest request) {
+        boolean notice = isNotice(bbs.getBbsSeCd());
+        boolean popup = notice && request.popup();
+        if (popup) {
+            checkPopupPeriod(request.popupBgngDe(), request.popupEndDe());
+        }
         bbs.setBbsSj(request.bbsSj().trim());
         bbs.setBbsCn(request.bbsCn().trim());
-        bbs.setTopFixYn(isNotice(bbs.getBbsSeCd()) && request.topFix() ? "Y" : "N");
+        bbs.setTopFixYn(notice && request.topFix() ? "Y" : "N");
+        bbs.setNtcTyCd(notice ? request.ntcTyCdOrDefault() : BbsCode.TY_NORMAL);
+        bbs.setPopupYn(popup ? "Y" : "N");
+        bbs.setPopupBgngDe(popup ? request.popupBgngDe() : null);
+        bbs.setPopupEndDe(popup ? request.popupEndDe() : null);
+    }
+
+    /** 끝나는 날을 비워 두면 내리는 것을 잊은 팝업이 계속 뜬다. 그래서 둘 다 받는다. */
+    private static void checkPopupPeriod(LocalDate bgngDe, LocalDate endDe) {
+        if (bgngDe == null || endDe == null) {
+            throw new BadRequestException("팝업을 띄울 기간을 입력하세요.");
+        }
+        if (endDe.isBefore(bgngDe)) {
+            throw new BadRequestException("팝업 종료일이 시작일보다 빠릅니다.");
+        }
     }
 
     /** 고른 첨부파일을 떼고 남은 수를 돌려준다. 이 글의 것이 아닌 번호는 무시한다. */

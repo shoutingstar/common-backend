@@ -733,6 +733,8 @@ UPDATE cmn_user
 
 - 자유게시판의 남의 글은 관리자도 고치지 못한다. 쓴 사람이 하지 않은 말이 그 이름으로 남기 때문이다.
 - 공지사항은 목록 맨 위에 고정할 수 있다. 자유게시판에는 고정이 없다.
+- 공지사항은 **일반**(`01`)과 **긴급**(`02`)으로 나뉜다. 이름은 공통코드 `NTC_TY` 에 있다.
+- 공지사항은 기간을 정해 메인화면 팝업으로 띄울 수 있다. 시작일과 종료일을 포함하고, 긴급이 먼저 나온다.
 - 검색은 제목·내용·작성자 이름에서 찾는다. 조회수는 글을 열 때마다 오른다. 같은 사람이 다시 열어도 오른다.
 - 목록과 글에는 작성자 이름만 나온다. 아이디는 내려주지 않는다.
 - **첨부파일**: 글 하나에 5개, 파일 하나에 10MB 까지. PDF, 한글(HWP·HWPX), 워드·엑셀·파워포인트, ZIP, JPG / PNG / GIF / WEBP 를 받는다.
@@ -904,7 +906,8 @@ UPDATE cmn_use_aply_hist
 | POST | `/api/codes/{codeId}/details` | 관리자 | 상세코드 등록. 코드가 겹치면 409, 시스템 코드면 400 |
 | PUT | `/api/codes/{codeId}/details/{dtlCd}` | 관리자 | 상세코드 수정 |
 | DELETE | `/api/codes/{codeId}/details/{dtlCd}` | 관리자 | 상세코드 삭제. 시스템 코드면 400 |
-| GET | `/api/notices` | 로그인 | 공지사항 목록 (`keyword`, `page`, `size`) |
+| GET | `/api/notices` | 로그인 | 공지사항 목록 (`keyword`, `ntcTyCd`, `page`, `size`) |
+| GET | `/api/notices/popups` | 로그인 | 오늘 메인화면에 띄울 공지. 조회수는 오르지 않는다 |
 | GET | `/api/notices/{bbsId}` | 로그인 | 공지사항 글 읽기. 조회수가 오른다 |
 | GET | `/api/notices/{bbsId}/files/{fileId}` | 로그인 | 공지사항 첨부파일 다운로드 |
 | POST | `/api/notices` | 관리자 | 공지사항 등록 (multipart: `bbs` JSON + `files` 여러 개, 파일은 없어도 된다) |

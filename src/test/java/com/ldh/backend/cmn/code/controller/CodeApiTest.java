@@ -245,7 +245,8 @@ class CodeApiTest {
                 Map.entry("PRVC_PRCS_TYPE", constants(AccessHistCode.class, "PRCS_")),
                 Map.entry("WORK_INFO_SE", constants(WorkHistCode.class, "INFO_")),
                 Map.entry("WORK_TYPE", constants(WorkHistCode.class, "TYPE_")),
-                Map.entry("BBS_SE", constants(BbsCode.class, "SE_")));
+                Map.entry("BBS_SE", constants(BbsCode.class, "SE_")),
+                Map.entry("NTC_TY", constants(BbsCode.class, "TY_")));
 
         Map<String, Set<String>> inDb = jdbcTemplate.queryForList(
                 "SELECT d.code_id, d.dtl_cd FROM cmn_code c JOIN cmn_code_detail d ON d.code_id = c.code_id"

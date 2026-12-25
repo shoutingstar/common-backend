@@ -1,6 +1,9 @@
 package com.ldh.backend.cmn.bbs.vo;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+
+import com.ldh.backend.cmn.code.util.CodeNames;
 
 /** 게시글 (cmn_bbs). */
 public class BbsVO {
@@ -14,6 +17,10 @@ public class BbsVO {
     private String bbsSj;
     private String bbsCn;
     private String topFixYn;
+    private String ntcTyCd;
+    private String popupYn;
+    private LocalDate popupBgngDe;
+    private LocalDate popupEndDe;
     private Integer inqireCo;
     /** 목록을 조회할 때 세어 채운다. 저장하지 않는다. */
     private Integer fileCnt;
@@ -82,6 +89,43 @@ public class BbsVO {
 
     public void setTopFixYn(String topFixYn) {
         this.topFixYn = topFixYn;
+    }
+
+    public String getNtcTyCd() {
+        return ntcTyCd;
+    }
+
+    public void setNtcTyCd(String ntcTyCd) {
+        this.ntcTyCd = ntcTyCd;
+    }
+
+    /** 공지유형 이름. 공통코드(NTC_TY)에서 찾는다. */
+    public String getNtcTyNm() {
+        return CodeNames.name("NTC_TY", ntcTyCd);
+    }
+
+    public String getPopupYn() {
+        return popupYn;
+    }
+
+    public void setPopupYn(String popupYn) {
+        this.popupYn = popupYn;
+    }
+
+    public LocalDate getPopupBgngDe() {
+        return popupBgngDe;
+    }
+
+    public void setPopupBgngDe(LocalDate popupBgngDe) {
+        this.popupBgngDe = popupBgngDe;
+    }
+
+    public LocalDate getPopupEndDe() {
+        return popupEndDe;
+    }
+
+    public void setPopupEndDe(LocalDate popupEndDe) {
+        this.popupEndDe = popupEndDe;
     }
 
     public Integer getInqireCo() {

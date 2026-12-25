@@ -15,7 +15,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -221,6 +223,69 @@ class BbsApiTest {
         mockMvc.perform(get(NOTICE).param("size", "2").param("page", "2").cookie(writer))
                 .andExpect(jsonPath("$.totalPages").value(2))
                 .andExpect(jsonPath("$.content[*].bbsSj", contains("둘째 공지")));
+    }
+
+    /** 오늘에서 from 일, to 일만큼 떨어진 기간에 팝업으로 띄울 공지. */
+    private static Map<String, Object> popup(String title, String ntcTyCd, int from, int to) {
+        LocalDate today = LocalDate.now();
+        Map<String, Object> notice = new HashMap<>(bbs(title));
+        notice.putAll(Map.of("ntcTyCd", ntcTyCd, "popup", true,
+                "popupBgngDe", today.plusDays(from).toString(), "popupEndDe", today.plusDays(to).toString()));
+        return notice;
+    }
+
+    @Test
+    void 팝업은_기간_안에만_뜨고_긴급이_먼저다() throws Exception {
+        create(admin, NOTICE, popup("긴급 점검", "02", 0, 0));
+        create(admin, NOTICE, popup("오늘 끝", "01", -3, 0), file("a.pdf", PDF));
+        long id = create(admin, NOTICE, popup("오늘 시작", "01", 0, 3));
+        create(admin, NOTICE, popup("어제 끝", "02", -3, -1));
+        create(admin, NOTICE, popup("내일 시작", "02", 1, 3));
+        create(admin, NOTICE, bbs("팝업 아님"));
+
+        mockMvc.perform(get(NOTICE + "/popups").cookie(writer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].bbsSj", contains("긴급 점검", "오늘 시작", "오늘 끝")))
+                .andExpect(jsonPath("$[0].ntcTyNm").value("긴급"))
+                .andExpect(jsonPath("$[0].bbsCn").value("내용 긴급 점검"))
+                .andExpect(jsonPath("$[2].fileCnt").value(1));
+        mockMvc.perform(get(NOTICE + "/popups")).andExpect(status().isUnauthorized());
+
+        // 팝업을 끄면 기간도 지운다
+        send(admin, HttpMethod.PUT, NOTICE + "/" + id, bbs("오늘 시작")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.popup").value(false))
+                .andExpect(jsonPath("$.popupBgngDe").isEmpty());
+        mockMvc.perform(get(NOTICE + "/popups").cookie(writer))
+                .andExpect(jsonPath("$[*].bbsSj", contains("긴급 점검", "오늘 끝")));
+    }
+
+    @Test
+    void 팝업_기간과_공지유형이_잘못되면_거절한다() throws Exception {
+        send(admin, HttpMethod.POST, NOTICE, popup("거꾸로", "01", 1, 0)).andExpect(status().isBadRequest());
+        send(admin, HttpMethod.POST, NOTICE, popup("없는 유형", "03", 0, 1)).andExpect(status().isBadRequest());
+        Map<String, Object> noEnd = popup("끝이 없음", "01", 0, 1);
+        noEnd.remove("popupEndDe");
+        send(admin, HttpMethod.POST, NOTICE, noEnd).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 공지를_유형으로_가려_본다() throws Exception {
+        create(admin, NOTICE, bbs("일반 공지"));
+        create(admin, NOTICE, popup("긴급 공지", "02", 0, 0));
+
+        mockMvc.perform(get(NOTICE).cookie(writer)).andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.content[*].ntcTyNm", contains("긴급", "일반")));
+        mockMvc.perform(get(NOTICE).param("ntcTyCd", "02").cookie(writer))
+                .andExpect(jsonPath("$.totalCount").value(1))
+                .andExpect(jsonPath("$.content[*].bbsSj", contains("긴급 공지")));
+    }
+
+    @Test
+    void 자유게시판_글은_팝업이나_긴급이_될_수_없다() throws Exception {
+        send(admin, HttpMethod.POST, BOARD, popup("글", "02", 0, 0)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ntcTyCd").value("01"))
+                .andExpect(jsonPath("$.popup").value(false));
+        mockMvc.perform(get(NOTICE + "/popups").cookie(writer)).andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.ldh.backend.cmn.bbs.dto;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -17,6 +18,11 @@ public record BbsResponse(
         String bbsSj,
         String bbsCn,
         boolean topFix,
+        String ntcTyCd,
+        String ntcTyNm,
+        boolean popup,
+        LocalDate popupBgngDe,
+        LocalDate popupEndDe,
         String userNm,
         Integer inqireCo,
         List<File> files,
@@ -31,6 +37,8 @@ public record BbsResponse(
 
     public static BbsResponse of(BbsVO vo, List<BbsFileVO> files, boolean editable, boolean deletable) {
         return new BbsResponse(vo.getBbsId(), vo.getBbsSj(), vo.getBbsCn(), "Y".equals(vo.getTopFixYn()),
+                vo.getNtcTyCd(), vo.getNtcTyNm(),
+                "Y".equals(vo.getPopupYn()), vo.getPopupBgngDe(), vo.getPopupEndDe(),
                 vo.getUserNm(), vo.getInqireCo(),
                 files.stream().map(f -> new File(f.getFileId(), f.getOrgnlFileNm(), f.getFileSize())).toList(),
                 editable, deletable, vo.getRegDt(), vo.getUpdDt());
