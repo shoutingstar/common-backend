@@ -6,6 +6,7 @@ Spring Boot 3.5.6 / Java 17 / Maven / MyBatis / PostgreSQL 17.
 프론트엔드는 별도 저장소: https://github.com/shoutingstar/common-frontend
 
 지금까지 무엇을 언제 왜 만들었는지는 [docs/개발내역.md](docs/개발내역.md) 에 있다.
+메뉴마다 SQL·백엔드·화면 코드를 복사해 붙일 수 있게 정리한 것은 [메뉴별 개발 가이드](docs/메뉴별_개발가이드/README.md)다.
 
 ```
 common-backend
@@ -42,7 +43,8 @@ common-backend
 │  └─ messages/message-ldh.properties 프로젝트 메시지
 ├─ db/init.sql                        PostgreSQL DB·계정 생성 스크립트
 ├─ db/migration/                      돌아가는 DB 에 적용하는 변경 스크립트
-└─ docs/개발내역.md                   무엇을 언제 왜 만들었는지
+├─ docs/개발내역.md                   무엇을 언제 왜 만들었는지
+└─ docs/메뉴별_개발가이드/            메뉴마다 복사해 붙일 SQL·코드와 순서
 ```
 
 기능 폴더(`health` `login` `user` `menu` `program` `authority` `schedule` `holiday`)는
